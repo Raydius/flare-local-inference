@@ -1010,6 +1010,7 @@ impl OrbitRun {
             api_key_file: self.api_key_file.clone(),
             allow_origin: self.allow_origin.clone(),
             scheduler: self.scheduler.clone(),
+            generation_defaults: None,
             serving: self.serving.clone(),
             ..Run::orbit_defaults()
         }
@@ -1279,6 +1280,13 @@ pub struct Run {
 
     #[command(flatten)]
     pub scheduler: SchedulerOptions,
+
+    /// Server-side defaults for requests that omit them, as a JSON object: sampling keys
+    /// (seed, temperature, top_p, top_k, min_p, repetition_penalty, presence_penalty,
+    /// frequency_penalty), max_new_tokens, and chat_template_kwargs. Values must fit the
+    /// package's sampling ranges.
+    #[arg(long, value_name = "JSON", help_heading = "Serving options")]
+    pub generation_defaults: Option<String>,
 
     #[command(flatten)]
     pub serving: ServingOptions,
@@ -1708,6 +1716,7 @@ impl Run {
             audio_voices_dir: None,
             scheduler: SchedulerOptions::default(),
             bypass_performance_check: false,
+            generation_defaults: None,
             serving: ServingOptions::default(),
         }
     }
