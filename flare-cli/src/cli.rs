@@ -763,6 +763,7 @@ impl OrbitPush {
             bypass_performance_check: false,
             config_memory_limit: None,
             scheduler: SchedulerOptions::default(),
+            generation_defaults: None,
             serving: self.serving.clone(),
         }
     }
@@ -996,6 +997,7 @@ impl OrbitRun {
             bypass_performance_check: false,
             config_memory_limit: self.config_memory_limit,
             scheduler: self.scheduler.clone(),
+            generation_defaults: None,
             serving: self.serving.clone(),
         }
     }
@@ -1199,6 +1201,13 @@ pub struct Run {
 
     #[command(flatten)]
     pub scheduler: SchedulerOptions,
+
+    /// Server-side defaults for requests that omit them, as a JSON object: sampling keys
+    /// (seed, temperature, top_p, top_k, min_p, repetition_penalty, presence_penalty,
+    /// frequency_penalty), max_new_tokens, and chat_template_kwargs. Values must fit the
+    /// package's sampling ranges.
+    #[arg(long, value_name = "JSON", help_heading = "Serving options")]
+    pub generation_defaults: Option<String>,
 
     #[command(flatten)]
     pub serving: ServingOptions,
@@ -1545,6 +1554,7 @@ impl Run {
             wake_on_request_from_config: false,
             sleep_on_idle: None,
             sleep_on_idle_level: None,
+            generation_defaults: None,
             serving: ServingOptions {
                 deployment: None,
                 publisher_keys: Vec::new(),
