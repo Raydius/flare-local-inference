@@ -24,6 +24,7 @@ mod environment;
 mod fabric;
 #[cfg(unix)]
 mod fabric_transport;
+mod generation_defaults;
 mod hardware;
 mod hub;
 mod inspect;
@@ -226,6 +227,11 @@ fn run() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
     let bind = args.bind_address();
     let advertise = !args.no_advertise;
     let cost_cache = !args.scheduler.no_scheduler_cost_cache;
+    let generation_defaults = args
+        .generation_defaults
+        .as_deref()
+        .map(generation_defaults::GenerationDefaults::parse)
+        .transpose()?;
     if args.rank.is_some_and(|rank| rank != 0) {
         args.serving.select_gpus(1);
     }
@@ -466,6 +472,9 @@ fn run() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
     }
     if let Some(dir) = &args.audio_voices_dir {
         config["audio_voices_dir"] = dir.to_string_lossy().into_owned().into();
+    }
+    if let Some(defaults) = generation_defaults {
+        defaults.apply(&mut config)?;
     }
     phase.finish(config["model_id"].as_str().unwrap_or_default());
     serve(owner, config, progress, cluster, routing, advertise, cost_cache)?;
