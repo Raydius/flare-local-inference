@@ -1011,6 +1011,8 @@ impl OrbitRun {
             allow_origin: self.allow_origin.clone(),
             scheduler: self.scheduler.clone(),
             generation_defaults: None,
+            max_context_tokens: None,
+            chat_template: None,
             serving: self.serving.clone(),
             ..Run::orbit_defaults()
         }
@@ -1287,6 +1289,14 @@ pub struct Run {
     /// package's sampling ranges.
     #[arg(long, value_name = "JSON", help_heading = "Serving options")]
     pub generation_defaults: Option<String>,
+
+    /// Per-request context limit; at most the package's prepared context.
+    #[arg(long, value_name = "N", help_heading = "Serving options")]
+    pub max_context_tokens: Option<NonZeroUsize>,
+
+    /// Jinja chat template replacing the package's.
+    #[arg(long, value_name = "FILE", help_heading = "Serving options")]
+    pub chat_template: Option<PathBuf>,
 
     #[command(flatten)]
     pub serving: ServingOptions,
@@ -1717,6 +1727,8 @@ impl Run {
             scheduler: SchedulerOptions::default(),
             bypass_performance_check: false,
             generation_defaults: None,
+            max_context_tokens: None,
+            chat_template: None,
             serving: ServingOptions::default(),
         }
     }
