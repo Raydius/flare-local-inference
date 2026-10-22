@@ -27,16 +27,28 @@ base/current (tag → an upstream commit)
   └─ patch/00-fork-tooling      # this file + scripts/fork/ (never upstreamed)
        └─ patch/01-<topic>       # one logical change each
             └─ patch/NN-<topic>  # topmost patch = what you build
+                 └─ deploy           # README patch notes; GitHub default branch
 ```
+
+- **`deploy`** — one commit above the topmost patch: README's patch notes and this file's
+  inventory pointer. It is the GitHub default branch, so the notes show on the repo page, and
+  `rebase.sh`'s default `STACK_TIP`. A new patch goes below it: `git rebase --onto patch/NN-<new>
+  patch/NN-<old> deploy`, then add the README row and amend.
 
 - **`main`** — pristine mirror of `upstream/main`; only ever fast-forwarded
   (`scripts/fork/sync.sh`, `NO_PUSH=1` to skip pushing it to `origin`).
-- **`base/current`** — the upstream commit the stack sits on. Starts at **`e7b8c016`**,
-  the revision inside the pulled image the console pins
-  (`ghcr.io/local-inference-lab/flare@sha256:d872de72…8429`, flare 0.1.0), so a patched
-  build differs from the known-good image only by the patches.
+- **`base/current`** — the upstream commit the stack sits on. Started at **`e7b8c016`**,
+  the revision inside the pulled image (`ghcr.io/local-inference-lab/flare@sha256:d872de72…8429`,
+  flare 0.1.0). **2026-10-22: moved to `upstream/main` `947a5a6d`** (127 commits). Retired on that
+  rebase, because upstream now does the same thing: `patch/02-graph-shared-memory` (upstream
+  `37c87e1d` raises a function's shared-memory allowance from its captured nodes),
+  `patch/04-minijinja-empty-reverse-slice` (Helios renders templates with its own Jinja VM;
+  minijinja is only a test oracle, and the VM's `slice` returns an empty list for `[][::-1]`) and
+  `patch/05-replace-cached` (upstream `7d3331c5` removed `ignition run`). `patch/01` and `patch/03`
+  lost their `ignition run` forwarding for the same reason. Pre-rebase refs:
+  `backup/pre-rebase-20261022-*` tags.
 - **Moving to a newer upstream:** `scripts/fork/sync.sh`, then
-  `STACK_TIP=patch/NN-<top> scripts/fork/rebase.sh upstream/main` (or a sha). The script
+  `scripts/fork/rebase.sh upstream/main` (or a sha; the tip defaults to `deploy`). The script
   refuses a tip that shares a commit with another branch (`--update-refs` would skip it).
   `rerere` is enabled so conflict resolutions replay.
 
@@ -77,9 +89,9 @@ cargo test --locked --release --manifest-path helios/Cargo.toml \
 
 ## Patch inventory
 
-| Branch | Layer | Purpose |
-| --- | --- | --- |
-| `patch/00-fork-tooling` | — | This file + `scripts/fork/{sync,rebase}.sh` (copied from `~/dev/vllm`) |
-| `patch/01-generation-defaults` | Serving (+ `ignition/cli`) | `flare run --generation-defaults <JSON>` merges sampling keys, `max_new_tokens` and `chat_template_kwargs` into the package's server config (unknown key or out-of-range value is a startup error naming it); `ignition run` forwards the flag. Packages keep loading; the `ignition/` edit re-keys Ignition's package cache once |
-| `patch/03-context-and-chat-template` | Serving (+ `ignition/cli`) | `flare run --max-context-tokens <N>` lowers the per-request context (`max_sequence_tokens`) in the server config; above the package's prepared context, or off its page size, is a startup error naming both. `flare run --chat-template <FILE>` replaces the package's `chat_template` asset with the file (hashed at startup); a package with no Jinja frontend is a startup error. The package file is never written |
+The inventory lives in [README.md](README.md#raydius-fork-patch-notes) on `deploy`, so it shows on
+the fork's GitHub page. Keep both tables current there:
 
+- **Active patches** — add a row when a patch lands.
+- **Retired patches** — when upstream absorbs a patch or makes it obsolete, delete its branch and
+  move its row to that table with the retirement date and why. Never drop a row.
