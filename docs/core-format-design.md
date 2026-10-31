@@ -5,7 +5,7 @@ Helios implements the format, container conversion, derivation, and cache in
 `helios/src/core/`, while `helios/src/runtime_core/` loads cores for serving;
 core and cache modules require no CUDA context and have no Python dependency.
 [Runtime cores](runtime-core-design.md) covers export and native loading;
-[TODO.txt](TODO.txt) tracks unfinished work, including full-model qualification
+[TODO.md](TODO.md) tracks unfinished work, including full-model qualification
 of tensor-parallel resharding. Export, conversion, and signing write payload
 format version 2 (`FORMAT_VERSION` in `helios/src/core/schema.rs`).
 
