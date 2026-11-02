@@ -123,6 +123,12 @@ def _parser(*, recipes=(), prog="ignition", recipe=None, checkpoint=None) -> arg
                            help=argparse.SUPPRESS)
     exporting.add_argument("--_lcm-atom-dir", dest="lcm_atom_dir", type=Path,
                            help=argparse.SUPPRESS)
+    exporting.add_argument("--recipe", dest="recipe_name", metavar="NAME",
+                           help="prepare a checkpoint-directory MODEL with the recipe named NAME instead of the one"
+                                " its config.json architecture selects")
+    exporting.add_argument("--draft-model", type=Path, metavar="DIR",
+                           help="external draft model folder holding the recipe's draft files, loaded instead of"
+                                " downloading the recipe's pinned draft")
     _add_preparation_base_arguments(exporting, command="export", recipes=recipes, prog=prog,
                                     recipe=recipe, checkpoint=checkpoint)
 

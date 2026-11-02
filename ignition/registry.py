@@ -265,26 +265,44 @@ def _detect_overlays(directory: Path, recipes: Sequence[Recipe]) -> dict[Checkpo
 
 
 def _supporting(config_path: Path, source: str, recipes: Sequence[Recipe],
-                overlays: tuple[CheckpointOverlay, ...] = ()) -> tuple[Recipe, Checkpoint]:
-    """Return the first declared checkpoint matching `config_path`'s architecture and overlay packaging."""
+                overlays: tuple[CheckpointOverlay, ...] = (), *,
+                name: str | None = None) -> tuple[Recipe, Checkpoint]:
+    """Return the first declared checkpoint matching `config_path`'s architecture and overlay packaging.
+
+    `name` restricts the search to the recipe of that name. A named checkpoint that
+    falls outside the packaging gate is kept as the fallback, so `--recipe` resolves a
+    checkpoint that declares a `CheckpointOverlay` even when the directory does not
+    present its manifest; the packaging gate still decides which match wins.
+    """
+    candidates = recipes if name is None else tuple(recipe for recipe in recipes if recipe.name == name)
+    if name is not None and not candidates:
+        raise UsageError(f"--recipe: unknown recipe {name!r}; recipes: {', '.join(r.name for r in recipes)}")
     try:
         architectures = json.loads(config_path.read_text())["architectures"]
     except (OSError, ValueError, KeyError, TypeError) as error:
         raise _unsupported(f"{source} has no readable config.json architecture", recipes) from error
-    for recipe in recipes:
+
+    def packaged(checkpoint: Checkpoint) -> bool:
+        return checkpoint.overlay in overlays if overlays else checkpoint.overlay is None
+
+    fallback: tuple[Recipe, Checkpoint] | None = None
+    for recipe in candidates:
         for checkpoint in recipe.checkpoints:
             if not (isinstance(architectures, list) and checkpoint.architecture in architectures):
                 continue
-            if overlays:
-                if checkpoint.overlay in overlays:
-                    return recipe, checkpoint
-            elif checkpoint.overlay is None:
+            if packaged(checkpoint):
                 return recipe, checkpoint
+            if name is not None and fallback is None:
+                fallback = (recipe, checkpoint)
+    if fallback is not None:
+        return fallback
     if overlays:
         schemas = ", ".join(dict.fromkeys(overlay.schema for overlay in overlays))
         packaging = f" packaged as {schemas}"
     else:
         packaging = ""
+    if name is not None:
+        raise UsageError(f"--recipe: {name} declares no checkpoint for architecture {architectures!r} in {source}")
     raise _unsupported(f"no recipe supports architecture {architectures!r}{packaging} in {source}", recipes)
 
 
@@ -562,30 +580,40 @@ def _hub_overlay_metadata(
     return config_path, index_path, matched_bytes
 
 
-def resolve(model: str, hub_cache: Path | None = None, *, recipes: Sequence[Recipe] | None = None) -> ResolvedModel:
+def resolve(model: str, hub_cache: Path | None = None, recipe_name: str | None = None, *,
+            recipes: Sequence[Recipe] | None = None) -> ResolvedModel:
     """Resolve an alias, a Hugging Face repository id with an optional `@revision`, or a checkpoint directory.
 
     A directory or repository that no recipe declares is served by the recipe
     whose architecture its `config.json` names (from `overlay.assets_subdir`
     when an overlay manifest matches). For local directories, MXFP4-CSF
     containers (`manifest.json` with schema `lil-mxfp4-csf-checkpoint/1`) take
-    precedence over overlay detection.
+    precedence over overlay detection. `recipe_name` names the recipe that
+    resolves a checkpoint directory, instead of the first recipe whose
+    architecture its `config.json` names.
     """
     if recipes is None:
         recipes = current_recipes()
     directory = Path(model).expanduser()
+    if recipe_name is not None and not directory.is_dir():
+        raise UsageError(f"--recipe applies to a checkpoint directory MODEL, not {model!r}")
     if directory.is_dir():
         directory = directory.resolve()
         try:
             container = _csf_container(directory)
         except (OSError, ValueError) as error:
             raise UsageError(f"{directory} has an unreadable checkpoint manifest: {error}") from error
+        # Overlay detection follows the named recipe, so another recipe's overlay
+        # manifest in the directory cannot decide the packaging of this one's checkpoint.
+        candidates = recipes if recipe_name is None else tuple(
+            recipe for recipe in recipes if recipe.name == recipe_name)
         for recipe in recipes:
             for checkpoint in recipe.checkpoints:
                 # A directory that a recipe declares keeps its declared placement.
-                if Path(checkpoint.repository).is_absolute() and Path(checkpoint.repository).resolve() == directory:
+                if (recipe_name in (None, recipe.name) and Path(checkpoint.repository).is_absolute()
+                        and Path(checkpoint.repository).resolve() == directory):
                     return ResolvedModel(recipe, checkpoint, directory)
-        matched_overlays = {} if container is not None else _detect_overlays(directory, recipes)
+        matched_overlays = {} if container is not None else _detect_overlays(directory, candidates)
         overlays = tuple(matched_overlays)
         if len({overlay.assets_subdir for overlay in overlays}) > 1:
             subdirs = ", ".join(sorted({repr(overlay.assets_subdir) for overlay in overlays}))
@@ -603,7 +631,8 @@ def resolve(model: str, hub_cache: Path | None = None, *, recipes: Sequence[Reci
                 raise UsageError(f"{directory} has an invalid overlay release: {error}") from error
         else:
             metadata = directory
-        recipe, qualified = _supporting(metadata / "config.json", str(directory), recipes, overlays)
+        recipe, qualified = _supporting(metadata / "config.json", str(directory), recipes, overlays,
+                                       name=recipe_name)
         # The directory's path identifies its measurements on this host.
         revision = hashlib.sha256(str(directory).encode()).hexdigest()[:40]
         if qualified.overlay is not None:
@@ -613,7 +642,7 @@ def resolve(model: str, hub_cache: Path | None = None, *, recipes: Sequence[Reci
                 _, stored = check_overlay(
                     directory,
                     qualified.overlay,
-                    manifest=matched_overlays[qualified.overlay],
+                    manifest=matched_overlays.get(qualified.overlay),
                     complete=False,
                     require_carrier_size=True,
                 )

@@ -145,6 +145,15 @@ errors, and resolved values serialize into `PreparationManifest`.
   `--tuning-gpus`, `--compile-workers`, `--autotune-effort`, and
   `--lock-gpu-clocks` are documented in
   [preparation resources](model-preparation.md#preparation-resources).
+- **Named recipe and local draft folder (`--recipe`, `--draft-model`, `export`
+  only).** `--recipe NAME` prepares a checkpoint-directory `MODEL` with the recipe
+  named `NAME` (such as `qwen38_dflash`) instead of the first recipe its
+  `config.json` architecture selects; an unknown name, a recipe declaring no
+  checkpoint for that architecture, or a `MODEL` that is not a directory is a usage
+  error. `--draft-model DIR` loads an external draft folder in place of the
+  recipe's pinned draft download; only recipes that declare draft files accept it
+  (`qwen38_dflash`: `config.json`, `model.safetensors`), the folder must hold them,
+  and `--no-mtp` rejects it.
 
 #### Development without core export
 
@@ -518,7 +527,10 @@ installation's resolved path (`ignition/cli/environment.py`), isolating
 editable checkouts sharing a version and architecture.
 
 `MODEL` resolves in order: (1) existing directory, (2) `org/name[@rev]` matched
-case-insensitively against declared Hub sources, (3) alias. With
+case-insensitively against declared Hub sources, (3) alias. Any other directory or
+repository is served by the recipe whose architecture its `config.json` names;
+`ignition export DIR --recipe NAME` selects that recipe for a directory instead,
+without falling back to another. With
 `CheckpointOverlay(manifest, schema, assets_subdir, required_files)`
 declarations: local directories check MXFP4-CSF `manifest.json` before overlay
 manifests; remote declared overlay repos at non-pinned revisions check their
@@ -546,7 +558,8 @@ carrier/frontend asset lookup through `ResolvedModel.assets(hub_cache)`,
 `checkpoint_assets_root`, and `prepare_frontend(..., overlay=...)`. Hub aliases
 reuse complete pinned snapshots (exact-case before case-variant; incomplete
 snapshots never hide complete case-variants; other revisions never substitute);
-external draft checkpoints share the hub cache and skip under `--no-mtp`. For
+external draft checkpoints share the hub cache and skip under `--no-mtp`, unless
+`ignition export --draft-model DIR` names a local draft folder. For
 recipe obligations, see [model development](model-development.md).
 
 ### Experimental RoCE ring configuration
