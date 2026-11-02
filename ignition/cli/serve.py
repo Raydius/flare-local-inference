@@ -134,7 +134,9 @@ def export(args) -> int:
     from .publishing import validate_repository
     configuration = Configuration.load(args.config)
     _check_host_shape(args)
-    model = resolve_model(configuration, args.model)
+    if args.ranks > 1 and getattr(args, "draft_model", None) is not None:
+        raise UsageError("--draft-model applies to single-host export; multi-host ranks load no external draft")
+    model = resolve_model(configuration, args.model, getattr(args, "recipe_name", None))
     repository = getattr(args, 'repo_id', None) or model.recipe.export_repository
     if repository:
         validate_repository(repository)
@@ -181,7 +183,7 @@ def _export_hosts(args):
     progress = _serving_progress(args.verbose)
     configuration = Configuration.load(args.config)
     hub_cache = configuration.directory("hub_cache")
-    model = resolve_model(configuration, args.model)
+    model = resolve_model(configuration, args.model, getattr(args, "recipe_name", None))
     if not model.cached(hub_cache):
         raise UsageError(f"{model.checkpoint.alias} is not cached; a single-host export downloads it")
     parameters = resolve_parameters(model, args, configuration, multi_host=True)
@@ -261,7 +263,7 @@ def _prepare(args):
     _publisher(configuration, args)
     hub_cache = configuration.directory("hub_cache")
     with phase(progress, "Resolve checkpoint") as stage:
-        model = resolve_model(configuration, args.model)
+        model = resolve_model(configuration, args.model, getattr(args, "recipe_name", None))
         cached = model.cached(hub_cache)
         stage.update(f"{model.checkpoint.alias} · {model.source} · {'cached' if cached else 'not cached'}")
     with phase(progress, "Select GPUs") as stage:
@@ -270,6 +272,7 @@ def _prepare(args):
         plan = derive(
             configuration, model, host, gpus=args.gpus, parameters=parameters,
             tuning_gpus=args.tuning_gpus, explicit_flags=explicit_flags_from_args(args),
+            draft_model=getattr(args, "draft_model", None),
         )
         indices = planning.format_gpus(gpu.index for gpu in plan.gpus)
         # A caller's restriction changes which GPU each index names.
@@ -394,7 +397,7 @@ def debug_serve(args) -> int:
     progress = _serving_progress(args.verbose)
     configuration = Configuration.load(args.config)
     hub_cache = configuration.directory("hub_cache")
-    model = resolve_model(configuration, args.model)
+    model = resolve_model(configuration, args.model, getattr(args, "recipe_name", None))
     if not model.cached(hub_cache):
         raise UsageError(f"{model.checkpoint.alias} is not cached; ignition export downloads it")
     parameters = resolve_parameters(model, args, configuration, multi_host=(args.ranks > 1))

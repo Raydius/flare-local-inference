@@ -228,6 +228,8 @@ class Recipe:
     speculative_methods: Mapping[str, SpeculativeMethod] = field(default_factory=lambda: MappingProxyType({}))
     plain_ranks: Mapping[int, RankCosts] = field(default_factory=lambda: MappingProxyType({}))
     verification_rows: int | None = None
+    # Files of the external draft checkpoint the recipe loads; `--draft-model` must name a folder holding them.
+    draft_files: tuple[str, ...] = ()
     b12x_environment: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
     export_repository: str = ""
     # Tensor-parallel world sizes that prepare standalone benchmark graph subsets.
