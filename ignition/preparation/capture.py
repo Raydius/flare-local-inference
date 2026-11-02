@@ -128,7 +128,11 @@ def capture_forwards(functions, signatures, *, session, device, stream, pool,
                 capture_scope.enter_context(cache._publication_lock(coordinator))
             warm.wait_stream(torch.cuda.current_stream(device))
             warm.wait_stream(stream)
-            retention = nullcontext() if warmup_storage is None else warmup_storage.retain_transient_backing()
+            # Retaining transient physical backing across the whole warmup catalog works around a DGX Spark
+            # CUDA_ERROR_ILLEGAL_INSTRUCTION (upstream a794c99d); discrete devices release it between forwards
+            # so a large catalog fits the device.
+            retention = (warmup_storage.retain_transient_backing()
+                         if warmup_storage is not None and warmup_storage.integrated else nullcontext())
             with retention, warmup_wait(collective, coordinator):
                 with torch.cuda.stream(warm):
                     prepare_kwargs = dict(progress=progress, coordinator=coordinator,
