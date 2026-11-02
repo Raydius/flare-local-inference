@@ -197,6 +197,7 @@ class Plan:
     weights_bytes: int
     graph_bytes: int
     hub_cache: Path | None = None
+    draft_model: Path | None = None
     tuning_gpus: tuple[Gpu, ...] = ()
     tuning_replica: TuningReplica | None = None
     benchmark_selection: BenchmarkSelection | None = None
