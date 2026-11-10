@@ -176,6 +176,8 @@ class SpeculativeMethod:
     draft_bytes: int | None = None
     label: str | None = None
     mixed_prefill: bool = True
+    # Files of the method's external draft, which a `--draft-model` folder supplies in place of the pinned download.
+    draft_files: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
