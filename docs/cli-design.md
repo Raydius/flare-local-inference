@@ -147,12 +147,13 @@ errors, and resolved values serialize into `PreparationManifest`.
   [preparation resources](model-preparation.md#preparation-resources).
 - **Named recipe and local draft folder (`--recipe`, `--draft-model`, `export`
   only).** `--recipe NAME` prepares a checkpoint-directory `MODEL` with the recipe
-  named `NAME` (such as `qwen38_dflash`) instead of the first recipe its
-  `config.json` architecture selects; an unknown name, a recipe declaring no
-  checkpoint for that architecture, or a `MODEL` that is not a directory is a usage
-  error. `--draft-model DIR` loads an external draft folder in place of the
-  recipe's pinned draft download; only recipes that declare draft files accept it
-  (`qwen38_dflash`: `config.json`, `model.safetensors`), the folder must hold them,
+  named `NAME` (such as `qwen38`) instead of the first recipe its `config.json`
+  architecture selects; an unknown name, a recipe declaring no checkpoint for that
+  architecture, or a `MODEL` that is not a directory is a usage error.
+  `--draft-model DIR` loads an external draft folder in place of the recipe's
+  pinned draft download; only recipes or speculative methods that declare draft
+  files accept it (`muse_glimmer_nvfp4`, and `qwen38` with speculative method
+  `dflash2`: `config.json`, `model.safetensors`), the folder must hold them,
   and `--no-mtp` rejects it.
 
 #### Development without core export
