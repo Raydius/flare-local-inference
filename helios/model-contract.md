@@ -360,6 +360,9 @@ processor-declared envelope token strings against the loaded tokenizer IDs.
 `WINDOWED_IMAGE_LAYOUT` stages per-capacity `vision_cu_window_seqlens` and
 `vision_reverse_index` tensors alongside `WINDOWED_PATCH_IMAGE_PREPARATION`
 (`ImagePreparationKind = 12`, `ImageSettings.windowed_patch = 12`).
+A core without image spans may declare a block-end marker, a token sequence: a
+prompt holding it once has two atomic spans, through the marker and after it, and
+a prompt holding it more than once is refused.
 
 Recipient-header reasoning uses `<|start|>assistant to=RECIPIENT<|message|>`
 frames (`self` = reasoning; `commentary`/`user` = visible content; tool

@@ -3662,6 +3662,7 @@ mod tests {
                 message_end_markers: vec![],
                 prefix_boundary: None,
                 image_tokens: None,
+                block_end_marker: Vec::new(),
             },
             core_parameters: vec![],
         };
