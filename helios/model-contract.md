@@ -512,3 +512,38 @@ frames are decoded lazily on demand through a bounded sliding window during
 NVDEC work). `Server::start` fails closed by dropping `Modality::Video` when
 hardware NVDEC probing on the live rank-0 CUDA context fails or no CUDA context
 is available.
+`WINDOWED_IMAGE_LAYOUT` (`ImageLayoutKind = 12`) stages per-capacity
+`vision_cu_window_seqlens` and `vision_reverse_index` tensors alongside
+`WINDOWED_PATCH_IMAGE_PREPARATION` (`ImagePreparationKind = 13`,
+`ImageSettings.windowed_patch = 13`).
+A core without image spans may declare a block-end marker, a token sequence: a
+prompt holding it once has two atomic spans, through the marker and after it, and
+a prompt holding it more than once is refused.
+
+Recipient-header reasoning uses `<|start|>assistant to=RECIPIENT<|message|>`
+frames (`self` = reasoning; `commentary`/`user` = visible content; tool
+recipients hold one ATEM `<atem:function_calls>` invocation per frame with
+parallel calls in consecutive frames; `tool` accepts any registered name, named
+tools require matching canonical registered names—both `to=` headers and
+`<atem:invoke name="...">` normalize independently by accepting exact matches
+or collapsing an unregistered doubled `name.name` spelling to registered bare
+tool `name` before parameter-schema lookup and recipient binding; `<|eom|>`
+closes an internal message while generation stops only on core EOS IDs). Header
+controls delimit only as tokenizer tokens; open `<|start|>assistant` accepts
+the recipient suffix, continuation begins inside the prepared body, and
+structured-output grammars preserve frames while constraining user answers and
+allowing registered tool recipients.
+
+`OutputPipeline` drives JSON/SSE emission (preserving streamed tool IDs and
+argument fragments) and llguidance constraints with distinct termination
+semantics. `PromptEncoder::PROMPT_RAW_TEXT` (`4`) encodes raw prompt strings
+with `add_special_tokens = false` and no chat-template asset; encode-only
+diffusion cores using `PROMPT_JINJA` may compile chat templates without
+assistant boundary markers. Only `tokenizer.json` and the chat template (when
+required by the prompt encoder) are frontend payload assets (EOS/template
+tokens, image settings, and sampling defaults are typed Protobuf metadata;
+explicit request values win). Per
+[the core principles](../docs/core-principles.md), frontend identifiers never
+select scheduling, cache, text-graph packing, or completion policy. For HTTP
+validation, stops, observation, admission, status codes, and `/metrics`, see
+[the native inference APIs](../docs/api.md).

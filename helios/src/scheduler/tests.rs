@@ -726,6 +726,7 @@ pub(super) fn spec(tokens: usize, max_new: u32) -> RequestSpec {
         growable_output: false,
         preserve_message_anchor: false,
         cache_write_policy: Default::default(),
+        atomic_spans: Vec::new(),
     }
 }
 pub(super) fn records(
@@ -3005,6 +3006,7 @@ fn declared_model_capabilities_drive_state_slots_and_vision_buckets() {
             growable_output: false,
             preserve_message_anchor: false,
             cache_write_policy: Default::default(),
+            atomic_spans: Vec::new(),
         })
         .unwrap();
     assert_eq!(s.request(handle).unwrap().state_slot, StateSlotId(1));
