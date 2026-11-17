@@ -83,6 +83,7 @@ fn completion_fixture(tokens_below_vocabulary: bool) -> CompletionFixture {
                 reasoning_effort: None,
                 encode: None,
                 transcription: None,
+                block_end_marker: Vec::new(),
             },
             core_parameters: Vec::new(),
             iteration_bounds: None,

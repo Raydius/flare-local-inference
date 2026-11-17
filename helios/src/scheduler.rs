@@ -342,6 +342,8 @@ pub struct RequestSpec {
     pub preserve_message_anchor: bool,
     /// Per-request prefix-cache write ceiling (`Default` or `NoStore`).
     pub cache_write_policy: PrefixCacheWritePolicy,
+    /// Bidirectional token ranges, sorted and disjoint, each kept inside one prefill submission.
+    pub atomic_spans: Vec<std::ops::Range<usize>>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -4310,6 +4312,18 @@ impl RequestScheduler {
                 "request requires a nonempty prompt, positive output limit, bounded total tokens, and resolved core parameters",
             ));
         }
+        if spec.atomic_spans.windows(2).any(|pair| pair[0].end > pair[1].start)
+            || spec.atomic_spans.iter().any(|span| {
+                span.start >= span.end
+                    || span.end > spec.prompt.len()
+                    || span.end - span.start > self.limits.prefill_chunk_size
+            })
+        {
+            return Err(crate::Error::admission(
+                crate::AdmissionError::Invalid,
+                "invalid atomic prefill spans",
+            ));
+        }
         self.free_slot()?;
         let parameter_values = parameters.iter().map(|parameter| {
             (
@@ -4320,6 +4334,7 @@ impl RequestScheduler {
         let mut history =
             PrefixHistory::with_core_parameters_and_salt(self.identity, parameter_values, cache_salt);
         history.append(&spec.prompt, &spec.conditioning)?;
+        history.set_atomic_spans(&spec.atomic_spans);
         if spec.prompt_logprobs && self.scored_prefill_catalog.is_empty() {
             return Err(crate::Error::admission(crate::AdmissionError::Invalid,
                 "prompt logprobs are not available in this model core"));
@@ -4735,7 +4750,7 @@ impl RequestScheduler {
             pending: 0,
             terminal_snapshot_ready: false,
             vision_patches: VecDeque::new(),
-            prefill_spans: Vec::new(),
+            prefill_spans: spec.atomic_spans.clone(),
             growable_output: spec.growable_output,
             preempted: false,
             admission_order: self.admissions,
@@ -5176,7 +5191,9 @@ impl RequestScheduler {
         self.stats.host_lookup_tokens += lookup_tokens;
     }
 
-    /// Keep model-declared bidirectional spans inside one prefill submission.
+    /// Declare spans on an admitted request that has not run. Requests take their spans from
+    /// `RequestSpec::atomic_spans`, which also keeps cache lookups outside them.
+    #[cfg(test)]
     pub fn set_prefill_spans(
         &mut self,
         handle: RequestHandle,

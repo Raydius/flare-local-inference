@@ -247,6 +247,7 @@ pub fn metadata() -> PreparedContract {
             reasoning_effort: None,
             encode: None,
             transcription: None,
+            block_end_marker: vec![],
         },
         core_parameters: vec![],
         audio_input: Default::default(),

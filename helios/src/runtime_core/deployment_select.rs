@@ -5370,6 +5370,7 @@ mod tests {
                 reasoning_effort: None,
                 encode: None,
                 transcription: None,
+                block_end_marker: Vec::new(),
             },
             core_parameters: vec![],
         };
