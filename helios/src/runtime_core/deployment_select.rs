@@ -3716,6 +3716,7 @@ mod tests {
                 prefix_boundary: None,
                 image_tokens: None,
                 speech: None,
+                block_end_marker: Vec::new(),
             },
             core_parameters: vec![],
         };
