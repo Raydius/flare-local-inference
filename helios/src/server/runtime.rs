@@ -909,6 +909,7 @@ impl Incoming {
             prompt_logprobs: self.prompt_scored < self.prompt_score_end,
             growable_output: true,
             preserve_message_anchor: self.prompt.preserve_message_anchor,
+            atomic_spans: self.prompt.data.spans.clone(),
         }
     }
 
@@ -4723,14 +4724,6 @@ impl<'a> Worker<'a> {
                 parked.as_ref().and_then(|parked| parked.carried.last_output_ns),
             )?;
             let slot = handle.slot as usize;
-            if let Err(error) = self
-                .scheduler
-                .set_prefill_spans(handle, &incoming.prompt.data.spans)
-            {
-                self.scheduler.cancel(handle)?;
-                incoming.fail(error);
-                continue;
-            }
             if incoming.prompt.data.audio_reference.is_some() {
                 if let Err(error) = self.scheduler.assign_audio_input(handle) {
                     self.scheduler.cancel(handle)?;
@@ -8044,6 +8037,7 @@ mod tests {
             prompt_logprobs: false,
             growable_output: false,
             preserve_message_anchor: false,
+            atomic_spans: Vec::new(),
         };
         let constrained = scheduler.admit(spec(7, true)).unwrap();
         assert_eq!(
@@ -8331,6 +8325,7 @@ mod tests {
             prompt_logprobs: false,
             growable_output: false,
             preserve_message_anchor: false,
+            atomic_spans: Vec::new(),
         }
     }
 
@@ -9095,6 +9090,7 @@ mod tests {
             prompt_logprobs: false,
             growable_output: false,
             preserve_message_anchor: false,
+            atomic_spans: Vec::new(),
         };
         let active = scheduler.admit(spec()).unwrap();
         let rejected = scheduler.admit(spec()).unwrap_err();

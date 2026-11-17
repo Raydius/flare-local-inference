@@ -332,6 +332,27 @@ pub struct PromptData {
     pub audio_reference: Option<PreparedAudioInput>,
 }
 
+/// Atomic prefill spans of a prompt whose core declares a block-end marker: the block through the
+/// marker and the block after it. A prompt without the marker has none; one holding it more than
+/// once has no single block boundary and is refused.
+pub fn block_spans(tokens: &[u32], marker: &[u32]) -> Result<Vec<std::ops::Range<usize>>> {
+    if marker.is_empty() {
+        return Ok(vec![]);
+    }
+    let mut ends = tokens
+        .windows(marker.len())
+        .enumerate()
+        .filter(|(_, window)| *window == marker)
+        .map(|(start, _)| start + marker.len());
+    let Some(end) = ends.next() else {
+        return Ok(vec![]);
+    };
+    if ends.next().is_some() {
+        return Err("prompt holds the block-end marker more than once".into());
+    }
+    Ok([0..end, end..tokens.len()].into_iter().filter(|span| !span.is_empty()).collect())
+}
+
 impl PromptData {
     pub fn is_image_position(&self, position: usize) -> bool {
         self.vision_token_indices.get(position).is_some_and(|index| *index >= 0)
@@ -478,6 +499,7 @@ pub fn validate_continuation_prompt_data(
     initial_prompt_tokens: usize,
 ) -> Result<()> {
     let positions = config.contract.frontend.position_dimensions;
+    let marker = &config.contract.frontend.block_end_marker;
     if (initial_prompt_tokens == 0 && !tokens.is_empty())
         || initial_prompt_tokens > tokens.len()
         || (positions == 0 && !data.positions.is_empty())
@@ -500,7 +522,7 @@ pub fn validate_continuation_prompt_data(
         || data.spans.windows(2).any(|p| p[0].end > p[1].start)
         || data.spans.iter().any(|s| {
             s.start >= s.end
-                || s.end > initial_prompt_tokens
+                || (marker.is_empty() && s.end > initial_prompt_tokens)
                 || (config.limits.prefill_chunk_size > 0
                     && s.len() > config.limits.prefill_chunk_size)
         })
@@ -509,6 +531,9 @@ pub fn validate_continuation_prompt_data(
             .any(|token| *token as usize >= config.contract.vocabulary)
     {
         return Err("prompt arrays violate prepared geometry".into());
+    }
+    if !marker.is_empty() && data.spans != block_spans(tokens, marker)? {
+        return Err("prompt spans do not match the declared block-end marker".into());
     }
     if let Some(layout) = &config.contract.frontend.image_tokens {
         if data.vision_token_indices.len() != tokens.len()
@@ -554,7 +579,7 @@ pub fn validate_continuation_prompt_data(
                     return Err("image token spans do not match their declared boundaries".into());
                 }
             }
-        } else if !data.spans.is_empty() {
+        } else if marker.is_empty() && !data.spans.is_empty() {
             return Err("image layout does not declare atomic spans".into());
         }
     }

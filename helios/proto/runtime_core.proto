@@ -618,6 +618,10 @@ message FrontendContract {
   PrefixBoundary prefix_boundary = 9;
   ImageTokenLayout image_tokens = 10;
   SpeechFrontend speech = 11;
+  // Token sequence ending a prompt's first attention block. A prompt holding it once has two
+  // atomic prefill spans, through the sequence and after it; a prompt holding it more than once
+  // is refused.
+  repeated uint32 block_end_marker = 12;
 }
 message SpeechFrontend {
   repeated string languages = 1;
