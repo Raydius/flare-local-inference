@@ -386,6 +386,7 @@ fn add(s: &mut RequestScheduler, id: u32, prompt: usize, output: u32) -> Request
         growable_output: false,
         preserve_message_anchor: false,
         cache_write_policy: Default::default(),
+        atomic_spans: Vec::new(),
     })
     .unwrap()
 }
@@ -1466,6 +1467,7 @@ fn long_conversations_use_work_budget_and_cross_unselected_messages() {
             growable_output: false,
             preserve_message_anchor: false,
             cache_write_policy: Default::default(),
+            atomic_spans: Vec::new(),
         }).unwrap());
     }
     let mut full_chunks = 0;
@@ -2055,6 +2057,7 @@ fn prerequisite_cohort_accounts_for_ready_batch_mates() {
             growable_output: false,
             preserve_message_anchor: false,
             cache_write_policy: Default::default(),
+            atomic_spans: Vec::new(),
         })
         .unwrap();
     for handle in [decode, prefill] {
@@ -2689,6 +2692,7 @@ fn mixed_cancellation_keeps_other_rows_live_and_retires_pages_only_after_complet
             growable_output: false,
             preserve_message_anchor: false,
             cache_write_policy: Default::default(),
+            atomic_spans: Vec::new(),
         })
         .is_err()
     );
@@ -3564,7 +3568,7 @@ fn terminal_snapshot_publishes_exact_partial_page_for_shared_cache_geometries() 
         s.commit(&plan, fence).unwrap();
         let spec = RequestSpec { prompt: vec![1; page_tokens + 1], message_boundaries: vec![],
             conditioning: vec![], max_new_tokens: 1, grammar_constrained: false,
-            prompt_logprobs: false, prefill_only: false, growable_output: false, preserve_message_anchor: false, cache_write_policy: Default::default() };
+            prompt_logprobs: false, prefill_only: false, growable_output: false, preserve_message_anchor: false, cache_write_policy: Default::default(), atomic_spans: Vec::new() };
         assert_eq!(s.plan_admission(&spec).unwrap().resident_tokens(), 0);
         assert_eq!(s.stats().snapshot_publications, publications);
         complete_timed(&mut s, &plan, fence, 0, true, gpu_time(MS / 10));
@@ -3664,6 +3668,7 @@ fn feedback_prefill_tails_progress_before_existing_generations_finish() {
                         growable_output: true,
                         preserve_message_anchor: false,
                         cache_write_policy: Default::default(),
+                        atomic_spans: Vec::new(),
                     })
                     .unwrap()
                 })
@@ -11217,6 +11222,7 @@ fn packed_prefill_burst_beats_solo_preserves_isolation_and_respects_budget() {
                 growable_output: false,
                 preserve_message_anchor: false,
                 cache_write_policy: Default::default(),
+                atomic_spans: Vec::new(),
             })
             .unwrap();
         let vision = add(&mut s, 42, 96, 16);
@@ -13208,6 +13214,7 @@ fn cold_seed_backoff_prompt_only_mixed_speculative_terminal_boundary_and_forced_
             growable_output: false,
             preserve_message_anchor: true,
             cache_write_policy: Default::default(),
+            atomic_spans: Vec::new(),
         })
         .unwrap();
     execute_phase(&mut tb, GraphKind::Init, h_int);
@@ -13239,6 +13246,7 @@ fn cold_seed_backoff_prompt_only_mixed_speculative_terminal_boundary_and_forced_
             growable_output: false,
             preserve_message_anchor: true,
             cache_write_policy: Default::default(),
+            atomic_spans: Vec::new(),
         })
         .unwrap();
     execute_phase(&mut tb, GraphKind::Init, h_term);

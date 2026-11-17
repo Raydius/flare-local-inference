@@ -357,7 +357,8 @@ def frontend(*, tools, assistant_marker, message_end_markers, prefix_boundary, w
              tag_separator="", tool_open="", tool_close="", args_marker="", call_id_marker="",
              reasoning_open="<think>", reasoning_close="</think>", terminal_markers=(),
              image_preparation=None, image_layout=None, position_dimensions=0, rejected_tokens=(),
-             image_tokens=None, speech=None, reasoning_effort=(), default_reasoning_effort=""):
+             image_tokens=None, speech=None, reasoning_effort=(), default_reasoning_effort="",
+             block_end_marker=()):
     tools_kind = _tool_parser_kind(tools)
     if not reasoning_open or not reasoning_close or reasoning_open == reasoning_close:
         raise ValueError("reasoning_open and reasoning_close must be nonempty and distinct")
@@ -396,7 +397,8 @@ def frontend(*, tools, assistant_marker, message_end_markers, prefix_boundary, w
                        wrapping_newlines=wrapping_newlines, terminal_markers=list(terminal_markers)),
         image_preparation=image_preparation, image_layout=image_layout, position_dimensions=position_dimensions,
         rejected_tokens=list(rejected_tokens), assistant_marker=assistant_marker,
-        message_end_markers=list(message_end_markers), prefix_boundary=prefix_boundary, image_tokens=image_tokens)
+        message_end_markers=list(message_end_markers), prefix_boundary=prefix_boundary, image_tokens=image_tokens,
+        block_end_marker=list(block_end_marker))
     if speech is not None:
         result["speech"] = speech
     if reasoning_effort or default_reasoning_effort:

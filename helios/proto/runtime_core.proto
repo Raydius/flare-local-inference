@@ -619,6 +619,10 @@ message FrontendContract {
   ImageTokenLayout image_tokens = 10;
   SpeechFrontend speech = 11;
   EnumValues reasoning_effort = 12;
+  // Token sequence ending a prompt's first attention block. A prompt holding it once has two
+  // atomic prefill spans, through the sequence and after it; a prompt holding it more than once
+  // is refused.
+  repeated uint32 block_end_marker = 13;
 }
 // Accepted string values and the served default for an enumerated request option.
 message EnumValues {

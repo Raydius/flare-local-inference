@@ -4405,6 +4405,7 @@ mod tests {
                 image_tokens: None,
                 speech: None,
                 reasoning_effort: None,
+                block_end_marker: Vec::new(),
             },
             core_parameters: vec![],
         };
