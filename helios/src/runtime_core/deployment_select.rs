@@ -4944,6 +4944,7 @@ mod tests {
                 speech: None,
                 reasoning_effort: None,
                 encode: None,
+                block_end_marker: Vec::new(),
             },
             core_parameters: vec![],
         };

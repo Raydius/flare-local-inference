@@ -626,6 +626,10 @@ message FrontendContract {
   SpeechFrontend speech = 11;
   EnumValues reasoning_effort = 12;
   EncodeFrontendContract encode = 13;
+  // Token sequence ending a prompt's first attention block. A prompt holding it once has two
+  // atomic prefill spans, through the sequence and after it; a prompt holding it more than once
+  // is refused.
+  repeated uint32 block_end_marker = 100;
 }
 // Recipe-owned framing tokens and options for stateless ENCODE cores (/v1/embeddings, /v1/rerank).
 message EncodeFrontendContract {
