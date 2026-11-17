@@ -257,6 +257,9 @@ a trailing generation header and rejecting continuation), and the TML encoder
 (deciding from control token IDs and tokenizing request text as ordinary) record
 no ordinary ranges. Image layout data declares feature IDs and atomic spans;
 layout code produces positions, mappings, and vision tensors for generic packing.
+A core without image spans may declare a block-end marker, a token sequence: a
+prompt holding it once has two atomic spans, through the marker and after it, and
+a prompt holding it more than once is refused.
 
 Recipient-header reasoning uses `<|start|>assistant to=RECIPIENT<|message|>`
 frames (`self` = reasoning; `commentary`/`user` = visible content; tool

@@ -1155,6 +1155,7 @@ fn chained_deferred_prefill_tail_reservations_match_lifecycle_model() {
             prompt_logprobs: false,
             growable_output: false,
             preserve_message_anchor: false,
+            atomic_spans: Vec::new(),
         })
         .unwrap();
     let init = s.plan().unwrap();
