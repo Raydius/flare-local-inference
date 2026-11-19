@@ -3,6 +3,19 @@
 Recipes declare learned drafters through `Recipe.speculation` in
 [`ignition/declaration.py`](../ignition/declaration.py) (official drafters live
 in [`local-inference-lab/hyperflare-recipes`](https://github.com/local-inference-lab/hyperflare-recipes)).
+A recipe lists further proposal methods in `Recipe.speculative_methods`; each has
+its own costs, draft files and, optionally, its own draft-token limit. The dense
+Qwen recipe (`ignition/recipes/qwen38_dense/`) declares two: DFlash2, its
+default, and DSpark, which prepares `RadixArk/Qwen3.8-27B-DSpark`. The DSpark
+block holds the pending token and six mask tokens, and block position `i`
+proposes draft `i + 1`. Five noncausal layers attend every accepted position
+of the request through draft key and value pages that the request's target
+page table addresses, so the runtime's prefix reuse, snapshots, eviction and
+offload cover draft history as paged key/value history. A rank-256 Markov
+transition from the previously sampled token biases each position's logits.
+The draft's confidence head is validated and not executed; prefix selection
+stays on the host. [Model preparation](model-preparation.md#qwen38-27b)
+states its commands, storage and qualification.
 Python prepares weights, kernels, storage, and complete CUDA graphs; Rust
 schedules requests, manages prefixes, and replays graphs while proposal
 generation, verification, acceptance, and token feedback run on the device.
