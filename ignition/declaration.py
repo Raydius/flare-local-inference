@@ -233,6 +233,8 @@ class SpeculativeMethod:
     mixed_prefill: bool = True
     # Files of the method's external draft, which a `--draft-model` folder supplies in place of the pinned download.
     draft_files: tuple[str, ...] = ()
+    # Most draft tokens the method prepares; None keeps the recipe's `max_draft_tokens`.
+    max_draft_tokens: int | None = None
 
 
 @dataclass(frozen=True)
