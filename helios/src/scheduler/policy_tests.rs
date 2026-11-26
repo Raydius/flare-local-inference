@@ -5307,6 +5307,7 @@ fn terminal_prefill_runs_at_checkpoint_boundary_cut() {
             growable_output: false,
             preserve_message_anchor: false,
             cache_write_policy: Default::default(),
+            atomic_spans: Vec::new(),
         })
         .unwrap();
     let init = s.plan().unwrap();
