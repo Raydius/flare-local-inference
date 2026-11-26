@@ -180,6 +180,8 @@ class SpeculativeMethod:
     draft_files: tuple[str, ...] = ()
     # Most draft tokens the method prepares; None keeps the recipe's `max_draft_tokens`.
     max_draft_tokens: int | None = None
+    # Draft head formats the method prepares; None keeps the recipe's `draft_head_quantizations`.
+    draft_head_quantizations: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True)
