@@ -258,7 +258,13 @@ def reproduction_arguments(model, plan, *, compiled_forwards=None, multi_host=No
         gpus=plan.gpus,
         world_size=plan.world_size,
     )
-    return ['ignition', 'export', target, *params.reproduction_args(context)]
+    args = ['ignition', 'export', target]
+    if model.directory is not None:
+        # A directory names no recipe, and several recipes may declare its architecture.
+        args.extend(['--recipe', plan.recipe.name])
+    if (draft := getattr(plan, 'draft_model', None)) is not None:
+        args.extend(['--draft-model', Path(draft).name])
+    return [*args, *params.reproduction_args(context)]
 
 
 SCOPE_DEPLOYMENT = 'PREPARATION_PARAMETER_SCOPE_DEPLOYMENT'
