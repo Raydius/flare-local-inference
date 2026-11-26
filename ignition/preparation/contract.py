@@ -397,8 +397,10 @@ def frontend(*, tools, assistant_marker, message_end_markers, prefix_boundary, w
                        wrapping_newlines=wrapping_newlines, terminal_markers=list(terminal_markers)),
         image_preparation=image_preparation, image_layout=image_layout, position_dimensions=position_dimensions,
         rejected_tokens=list(rejected_tokens), assistant_marker=assistant_marker,
-        message_end_markers=list(message_end_markers), prefix_boundary=prefix_boundary, image_tokens=image_tokens,
-        block_end_marker=list(block_end_marker))
+        message_end_markers=list(message_end_markers), prefix_boundary=prefix_boundary, image_tokens=image_tokens)
+    if block_end_marker:
+        # A contract without a marker stays the dictionary it was before the field existed.
+        result["block_end_marker"] = list(block_end_marker)
     if speech is not None:
         result["speech"] = speech
     if reasoning_effort or default_reasoning_effort:
