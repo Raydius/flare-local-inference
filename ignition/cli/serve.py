@@ -17,7 +17,7 @@ from ignition.parameters import explicit_flags_from_args
 
 from . import environment
 from .config import Configuration
-from .preparation import Host, derive, fetch, resolve_model, resolve_parameters, tuning_devices
+from .preparation import Host, derive, fetch, model_overrides, resolve_model, resolve_parameters, tuning_devices
 
 # Request bytes allowed per context token: JSON-escaped text (a \uXXXX escape takes six bytes per
 # UTF-16 unit) and message structure stay well within this for prompts that fill the context.
@@ -136,7 +136,7 @@ def export(args) -> int:
     _check_host_shape(args)
     if args.ranks > 1 and getattr(args, "draft_model", None) is not None:
         raise UsageError("--draft-model applies to single-host export; multi-host ranks load no external draft")
-    model = resolve_model(configuration, args.model, getattr(args, "recipe_name", None))
+    model = resolve_model(configuration, args.model, **model_overrides(args))
     repository = getattr(args, 'repo_id', None) or model.recipe.export_repository
     if repository:
         validate_repository(repository)
@@ -183,7 +183,7 @@ def _export_hosts(args):
     progress = _serving_progress(args.verbose)
     configuration = Configuration.load(args.config)
     hub_cache = configuration.directory("hub_cache")
-    model = resolve_model(configuration, args.model, getattr(args, "recipe_name", None))
+    model = resolve_model(configuration, args.model, **model_overrides(args))
     if not model.cached(hub_cache):
         raise UsageError(f"{model.checkpoint.alias} is not cached; a single-host export downloads it")
     parameters = resolve_parameters(model, args, configuration, multi_host=True)
@@ -263,7 +263,7 @@ def _prepare(args):
     _publisher(configuration, args)
     hub_cache = configuration.directory("hub_cache")
     with phase(progress, "Resolve checkpoint") as stage:
-        model = resolve_model(configuration, args.model, getattr(args, "recipe_name", None))
+        model = resolve_model(configuration, args.model, **model_overrides(args))
         cached = model.cached(hub_cache)
         stage.update(f"{model.checkpoint.alias} · {model.source} · {'cached' if cached else 'not cached'}")
     with phase(progress, "Select GPUs") as stage:
@@ -395,7 +395,7 @@ def debug_serve(args) -> int:
     progress = _serving_progress(args.verbose)
     configuration = Configuration.load(args.config)
     hub_cache = configuration.directory("hub_cache")
-    model = resolve_model(configuration, args.model, getattr(args, "recipe_name", None))
+    model = resolve_model(configuration, args.model, **model_overrides(args))
     if not model.cached(hub_cache):
         raise UsageError(f"{model.checkpoint.alias} is not cached; ignition export downloads it")
     parameters = resolve_parameters(model, args, configuration, multi_host=(args.ranks > 1))
