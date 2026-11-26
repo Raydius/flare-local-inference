@@ -5196,6 +5196,7 @@ fn mixed_graphs_excluded_for_deferred_prefill_and_prompt_logprobs() {
             grammar_constrained: false,
             prompt_logprobs: true,
             growable_output: false,
+            atomic_spans: Vec::new(),
             preserve_message_anchor: false,
         })
         .unwrap();
