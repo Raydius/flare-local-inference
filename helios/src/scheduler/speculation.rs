@@ -173,11 +173,6 @@ impl AcceptanceProfile {
     }
 }
 
-/// Whether a round's copy mask marks the draft at `depth` as a history copy.
-pub(super) fn copied(copy_mask: i64, depth: usize) -> bool {
-    depth < COPY_DRAFT_CAPACITY && copy_mask & (1i64 << depth) != 0
-}
-
 /// Offered prefix depths whose survival a round determined, with the observed value.
 /// Rejection falsifies every longer offered prefix; termination censors its suffix.
 pub(super) fn observed_prefixes(offered: usize, accepted: usize, rejected: bool,
