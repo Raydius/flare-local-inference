@@ -14,7 +14,7 @@ from ignition.parameters import ParameterContext, explicit_flags_from_args
 
 from . import environment
 from .config import Configuration
-from .preparation import Host, derive, fetch, resolve_model, resolve_parameters
+from .preparation import Host, derive, fetch, model_overrides, resolve_model, resolve_parameters
 
 
 def _integers(text):
@@ -149,7 +149,7 @@ def table(result):
 def run(args):
     settings = Settings.from_args(args)
     configuration = Configuration.load(args.config)
-    model = resolve_model(configuration, args.model, getattr(args, "rope_parameters", None))
+    model = resolve_model(configuration, args.model, **model_overrides(args))
     if not model.recipe.benchmark_world_sizes:
         raise UsageError(f"ignition bench is not supported by recipe {model.recipe.name!r}")
     if settings.speculation_study and not model.recipe.speculation_study:
