@@ -5648,6 +5648,7 @@ fn mixed_graphs_excluded_for_deferred_prefill_and_prompt_logprobs() {
             prompt_logprobs: true,
             prefill_only: false,
             growable_output: false,
+            atomic_spans: Vec::new(),
             preserve_message_anchor: false,
             cache_write_policy: Default::default(),
         })
