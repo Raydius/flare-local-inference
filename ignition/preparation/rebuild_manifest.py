@@ -264,8 +264,6 @@ def reproduction_arguments(model, plan, *, compiled_forwards=None, multi_host=No
     if model.directory is not None:
         # A directory names no recipe, and several recipes may declare its architecture.
         args.extend(['--recipe', plan.recipe.name])
-    if (draft := getattr(plan, 'draft_model', None)) is not None:
-        args.extend(['--draft-model', Path(draft).name])
     return [*args, *params.reproduction_args(context)]
 
 
