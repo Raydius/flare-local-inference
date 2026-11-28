@@ -42,7 +42,6 @@ def _add_shared_preparation_arguments(
         else catalog_epilog(recipes=recipes, prog=prog)
     )
     subparser.add_argument("--official-source", metavar="URL", help="published checkpoint repository URL")
-    subparser.add_argument("--gpus", metavar="LIST", help=gpus_help)
     subparser.add_argument("--verbose", action="store_true", help="per-phase detail on stderr")
 
     params = RecipeParameters() if recipe is None else recipe.parameters
@@ -114,6 +113,11 @@ def _add_preparation_base_arguments(subparser: argparse.ArgumentParser, *, comma
     subparser.add_argument(
         "model", nargs="?", metavar="MODEL",
         help="recipe alias, repository id, or checkpoint directory (default: defaults.model)",
+    )
+    subparser.add_argument(
+        "--recipe", dest="recipe_name", metavar="NAME",
+        help="prepare a checkpoint-directory MODEL with the recipe named NAME instead of the one"
+             " its config.json architecture selects",
     )
     include_multi_host = command in ("export", "debug-serve")
     _add_shared_preparation_arguments(
@@ -200,12 +204,6 @@ def _parser(*, recipes=(), prog="ignition", recipe=None, checkpoint=None) -> arg
                            help=argparse.SUPPRESS)
     exporting.add_argument("--_session-parent-pid", dest="session_parent_pid", type=int,
                            help=argparse.SUPPRESS)
-    exporting.add_argument("--recipe", dest="recipe_name", metavar="NAME",
-                           help="prepare a checkpoint-directory MODEL with the recipe named NAME instead of the one"
-                                " its config.json architecture selects")
-    exporting.add_argument("--draft-model", type=Path, metavar="DIR",
-                           help="external draft model folder holding the recipe's draft files, loaded instead of"
-                                " downloading the recipe's pinned draft")
     _add_preparation_base_arguments(exporting, command="export", recipes=recipes, prog=prog,
                                     recipe=recipe, checkpoint=checkpoint)
 
@@ -586,9 +584,17 @@ def parse_args(argv=None, *, recipes=(), prog="ignition"):
     recipe_arities = _all_recipe_option_arities(recipes, include_multi_host=include_multi_host)
     combined_arities = {**recipe_arities, **base_arities}
 
-    wants_help, config_path, raw_model = _prescan(rest, combined_arities)
+    wants_help, config_path, raw_model, captured = _prescan_tokens(
+        rest, combined_arities, value_flags=frozenset({"--recipe"}),
+    )
+    recipe_name = captured["--recipe"][-1] if captured["--recipe"] else None
     if wants_help:
-        matched = _match_offline(raw_model, recipes) if raw_model is not None else None
+        if raw_model is not None and recipe_name is not None:
+            # A checkpoint directory with a named recipe: its config.json is local, so help needs no hub.
+            resolved = resolve(raw_model, None, recipe_name, recipes=recipes)
+            matched = resolved.recipe, resolved.checkpoint
+        else:
+            matched = _match_offline(raw_model, recipes) if raw_model is not None else None
         if matched is not None:
             recipe, checkpoint = matched
             dynamic_root = _parser(recipes=recipes, prog=prog, recipe=recipe, checkpoint=checkpoint)
@@ -603,11 +609,11 @@ def parse_args(argv=None, *, recipes=(), prog="ignition"):
     if model_name is None:
         return bare_root.parse_args(tokens)
 
-    matched = _match_offline(model_name, recipes)
+    matched = _match_offline(model_name, recipes) if recipe_name is None else None
     if matched is not None:
         recipe, checkpoint = matched
     else:
-        resolved = resolve(model_name, configuration.directory("hub_cache"), recipes=recipes)
+        resolved = resolve(model_name, configuration.directory("hub_cache"), recipe_name, recipes=recipes)
         recipe, checkpoint = resolved.recipe, resolved.checkpoint
     dynamic_root = _parser(recipes=recipes, prog=prog, recipe=recipe, checkpoint=checkpoint)
     dynamic_sub = _subcommand_parser(dynamic_root, command)
