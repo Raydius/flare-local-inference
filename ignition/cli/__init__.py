@@ -38,6 +38,11 @@ def _add_preparation_base_arguments(subparser: argparse.ArgumentParser, *, comma
     )
     subparser.add_argument("--official-source", metavar="URL", help="published checkpoint repository URL")
     subparser.add_argument(
+        "--recipe", dest="recipe_name", metavar="NAME",
+        help="prepare a checkpoint-directory MODEL with the recipe named NAME instead of the one"
+             " its config.json architecture selects",
+    )
+    subparser.add_argument(
         "--gpus", metavar="LIST",
         help="GPU indices relative to CUDA_VISIBLE_DEVICES when set, otherwise NVML indices;"
              " such as 0, 0,1, or 0-3;"
@@ -113,12 +118,6 @@ def _parser(*, recipes=(), prog="ignition", recipe=None, checkpoint=None) -> arg
                            help="public publisher profile authenticating the cached weight source")
     exporting.add_argument("--repo-id", metavar="NAMESPACE/REPOSITORY",
                            help="Hugging Face target used to organize local exports (default: recipe target)")
-    exporting.add_argument("--recipe", dest="recipe_name", metavar="NAME",
-                           help="prepare a checkpoint-directory MODEL with the recipe named NAME instead of the one"
-                                " its config.json architecture selects")
-    exporting.add_argument("--draft-model", type=Path, metavar="DIR",
-                           help="external draft model folder holding the recipe's draft files, loaded instead of"
-                                " downloading the recipe's pinned draft")
     _add_preparation_base_arguments(exporting, command="export", recipes=recipes, prog=prog,
                                     recipe=recipe, checkpoint=checkpoint)
 
@@ -237,10 +236,11 @@ def _all_recipe_option_arities(recipes: Sequence, *, include_multi_host: bool) -
     return arities
 
 
-def _prescan(tokens: Sequence[str], arities: Mapping[str, OptionArity]) -> tuple[bool, Path | None, str | None]:
-    """Scan subcommand tokens to detect `--help`, `--config`, and positional `MODEL`."""
+def _prescan(tokens: Sequence[str], arities: Mapping[str, OptionArity]) -> tuple[bool, Path | None, str | None, str | None]:
+    """Scan subcommand tokens to detect `--help`, `--config`, `--recipe`, and positional `MODEL`."""
     wants_help = False
     config_path: Path | None = None
+    recipe_name: str | None = None
     raw_model: str | None = None
     i = 0
     n = len(tokens)
@@ -262,15 +262,14 @@ def _prescan(tokens: Sequence[str], arities: Mapping[str, OptionArity]) -> tuple
             continue
         if tok.startswith("--"):
             flag, eq, inline = tok.partition("=")
-            if flag == "--config":
-                if eq:
-                    config_path = Path(inline)
-                    i += 1
-                elif i + 1 < n:
-                    config_path = Path(tokens[i + 1])
-                    i += 2
-                else:
-                    i += 1
+            if flag in ("--config", "--recipe"):
+                value = inline if eq else tokens[i + 1] if i + 1 < n else None
+                if value is not None:
+                    if flag == "--config":
+                        config_path = Path(value)
+                    else:
+                        recipe_name = value
+                i += 1 if eq or value is None else 2
                 continue
             arity = arities.get(flag)
             if arity is not None:
@@ -294,7 +293,7 @@ def _prescan(tokens: Sequence[str], arities: Mapping[str, OptionArity]) -> tuple
         if raw_model is None:
             raw_model = tok
         i += 1
-    return wants_help, config_path, raw_model
+    return wants_help, config_path, recipe_name, raw_model
 
 
 def _match_offline(model: str, recipes: Sequence):
@@ -334,9 +333,14 @@ def parse_args(argv=None, *, recipes=(), prog="ignition"):
     recipe_arities = _all_recipe_option_arities(recipes, include_multi_host=include_multi_host)
     combined_arities = {**recipe_arities, **base_arities}
 
-    wants_help, config_path, raw_model = _prescan(rest, combined_arities)
+    wants_help, config_path, recipe_name, raw_model = _prescan(rest, combined_arities)
     if wants_help:
-        matched = _match_offline(raw_model, recipes) if raw_model is not None else None
+        if raw_model is not None and recipe_name is not None:
+            # A checkpoint directory with a named recipe: its config.json is local, so help needs no hub.
+            resolved = resolve(raw_model, None, recipe_name, recipes=recipes)
+            matched = resolved.recipe, resolved.checkpoint
+        else:
+            matched = _match_offline(raw_model, recipes) if raw_model is not None else None
         if matched is not None:
             recipe, checkpoint = matched
             dynamic_root = _parser(recipes=recipes, prog=prog, recipe=recipe, checkpoint=checkpoint)
@@ -351,11 +355,11 @@ def parse_args(argv=None, *, recipes=(), prog="ignition"):
     if model_name is None:
         return bare_root.parse_args(tokens)
 
-    matched = _match_offline(model_name, recipes)
+    matched = _match_offline(model_name, recipes) if recipe_name is None else None
     if matched is not None:
         recipe, checkpoint = matched
     else:
-        resolved = resolve(model_name, configuration.directory("hub_cache"), recipes=recipes)
+        resolved = resolve(model_name, configuration.directory("hub_cache"), recipe_name, recipes=recipes)
         recipe, checkpoint = resolved.recipe, resolved.checkpoint
     dynamic_root = _parser(recipes=recipes, prog=prog, recipe=recipe, checkpoint=checkpoint)
     dynamic_sub = _subcommand_parser(dynamic_root, command)
