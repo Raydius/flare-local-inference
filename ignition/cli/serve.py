@@ -880,8 +880,6 @@ def export(args) -> int:
             return 1
     configuration = Configuration.load(args.config)
     _check_host_shape(args)
-    if args.ranks > 1 and getattr(args, "draft_model", None) is not None:
-        raise UsageError("--draft-model applies to single-host export; multi-host ranks load no external draft")
     model = resolve_model(configuration, args.model, **model_overrides(args))
     repository = getattr(args, 'repo_id', None) or model.recipe.export_repository
     if repository:
@@ -1133,7 +1131,6 @@ def _prepare(args, *, destination=None, weight_source=None):
             tuning_gpus=args.tuning_gpus,
             **({"compile_gpus": compile_gpus_arg} if compile_gpus_arg is not None else {}),
             explicit_flags=explicit_flags_from_args(args),
-            draft_model=getattr(args, "draft_model", None),
         )
         indices = planning.format_gpus(gpu.index for gpu in plan.gpus)
         # A caller's restriction changes which GPU each index names.
