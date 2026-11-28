@@ -45,8 +45,6 @@ def model_epilog(recipe, checkpoint, *, prog="ignition") -> str:
         f"  --gpus: select {gpus} GPUs",
         f"  Context: {recipe.declared_context(checkpoint):,} tokens (page size: {recipe.page_tokens})",
     ]
-    if recipe.draft_files:
-        lines.append(f"  --draft-model DIR: a folder holding {', '.join(recipe.draft_files)}")
     spec = recipe.speculation
     if spec is not None:
         layout = "packed" if spec.packed_verification else "rectangular"

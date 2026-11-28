@@ -6,11 +6,10 @@
 
 import os
 from dataclasses import dataclass, replace
-from pathlib import Path
 
 from ignition import planning
 from ignition.errors import FetchError, UsageError
-from ignition.parameters import ParameterContext, RecipeParameters, SpeculationParameters, explicit_flags_from_args
+from ignition.parameters import ParameterContext, RecipeParameters, explicit_flags_from_args
 from ignition.registry import ResolvedModel, resolve
 
 from .config import Configuration
@@ -88,12 +87,9 @@ def derive(configuration: Configuration, model: ResolvedModel, host: Host, *,
            tuning_gpus: str | None = None,
            cache_states: int | None = None,
            explicit_flags: frozenset[str] = frozenset(),
-           lcm_shards: int | None = None,
-           draft_model: Path | None = None) -> planning.Plan:
+           lcm_shards: int | None = None) -> planning.Plan:
     """Select GPUs and estimate memory for one checkpoint from configuration and resolved parameters."""
     params = model.recipe.parameters if parameters is None else parameters
-    if draft_model is not None:
-        _check_draft_model(model, draft_model, params.speculation)
     result = planning.plan(
         model.recipe,
         model.checkpoint,
@@ -105,21 +101,8 @@ def derive(configuration: Configuration, model: ResolvedModel, host: Host, *,
         explicit_flags=explicit_flags,
         lcm_shards=lcm_shards,
     )
-    result = replace(result, hub_cache=configuration.directory("hub_cache"), draft_model=draft_model)
+    result = replace(result, hub_cache=configuration.directory("hub_cache"))
     return tuning_devices(result, host, tuning_gpus)
-
-
-def _check_draft_model(model: ResolvedModel, folder: Path, speculation: SpeculationParameters | None) -> None:
-    """Reject a draft folder the recipe cannot load in place of its pinned external draft."""
-    method = None if speculation is None else model.recipe.speculative_methods.get(speculation.method)
-    files = model.recipe.draft_files if method is None else method.draft_files
-    if not files:
-        raise UsageError(f"--draft-model: {model.checkpoint.alias} loads no external draft")
-    if speculation is None:
-        raise UsageError("--draft-model requires speculation; it cannot accompany --no-mtp")
-    missing = [name for name in files if not (folder / name).is_file()]
-    if missing:
-        raise UsageError(f"--draft-model: {folder} lacks {', '.join(missing)}")
 
 
 def tuning_devices(plan: planning.Plan, host: Host, flag: str | None) -> planning.Plan:
