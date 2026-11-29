@@ -240,6 +240,37 @@ base/current (tag → an upstream commit)
   name `v0.3.2-r2`. The operator's Qwen profile, Muse Glimmer and Elephant-1 were exported on
   this base and passed their served checks before `deploy` moved in both forks; the GPU test
   suites have not run on it. Pre-rebase refs: `backup/pre-rebase-20261126-*` tags.
+  **2026-11-28: moved to upstream `9375d679`** (12 commits past tag `v0.4.1`, upstream's newest
+  tag, and 32 past `c915b5f0`; the recipes fork to upstream recipes `72498d4a`, 39 commits past
+  `7d70e230`). In the core range #545 replaces each recipe's `PreparationConfig` with
+  `RecipeParameters` and parameter groups, parsed in two stages so a recipe's flags exist only
+  after its checkpoint resolves, and removes the `[defaults]` keys `image_concurrency`,
+  `speculative_token_capacity`, `speculative_graph_budget` and `speculative_method` and the key
+  `preparation.force_moe_decode_a16`, which become recipe flags; `d3d0e783` derives the
+  checkpoint context from its configuration; #556 adds a dispatch ring and #555 batch capacities
+  6, 12 and 24; the design checklist digest becomes `c3a9`. In the recipes range `7aa826e3` (#54)
+  ports every recipe to `RecipeParameters`, `ddea7593` moves the collective wrappers and PCIe
+  runtime factories from Ignition into `hyperflare_recipes`, `8ba8b287` (#68) builds the
+  `qwen38` YaRN tables from the checkpoint's `rope_parameters`, and `d08bc538` substitutes copy
+  proposals in the shared parallel-draft round. Each fork was replayed once: 158 commits here
+  (15 conflicted, dropped or silently merged; 2 dropped) and 82 in the recipes fork (4 dropped).
+  Retired: `patch/06` and `patch/07`, by `d3d0e783` and `8ba8b287`, with the recipes fork's
+  attention-factor commit `87c08409` and the `daisyrose-27b-yarn4` alias. Fitted to upstream's
+  mechanisms: `--recipe` is a base export flag honoured at parse time and in `--help`;
+  `--draft-model` is a recipe parameter group that records the folder by name; the fork's Muse
+  Glimmer, Elephant-1 and DSpark recipes declare `RecipeParameters`; the dense Qwen recipe takes
+  YaRN from its checkpoint configuration as `qwen38` does; the fork's MiMo V2.6 Pro and Nemotron
+  Bolt copy buffers bind to upstream's shared round; two Helios test fixtures gained the fork's
+  `atomic_spans`. The FlashInfer pin is re-cut on `335459b2` as `Raydius/flashinfer@d0301ec6`: two
+  of the fork's three eviction cases fail on unmodified `335459b2` and all pass on the re-cut. The
+  `gdn-head-ratio` image patch applies unchanged. On both bases the CPU suites add no failing
+  test to upstream's, apart from recipes modules that need core-only test helpers. On an RTX 5060
+  Ti, FlashInfer's tests for the kernel families `qwen38` prepares fail 13 of 1,250 cases, the
+  same 13 that fail on `675984cd`. The console sends the removed keys as export flags to images
+  of this base and keeps them for older images. The release is named `v0.4.1-r1`. The operator's
+  Qwen profile (from a YaRN checkpoint directory), Muse Glimmer and Elephant-1 were exported on
+  this base and passed their served checks before `deploy` moved in both forks. Pre-rebase refs:
+  `backup/pre-rebase-20261128-*` tags.
 - **Moving to a newer upstream:** follow [Moving to a newer upstream](#moving-to-a-newer-upstream).
 
 ### The recipes fork

@@ -17,7 +17,7 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       records, on each path that applies context limits: a context Helios creates, a retained
       primary context, and the worker and compute contexts of a persistent-worker partition
       (`apply_context_limits` in `helios/src/runtime_core/mod.rs`). The unit tests drive that
-      function with recording closures. On upstream `c915b5f0` no core has been loaded on such a device
+      function with recording closures. On upstream `9375d679` no core has been loaded on such a device
       on any of the three paths. An RTX 5060 Ti (maximum 20,971,520 bytes) loading a core exported
       on an RTX PRO 6000 (25,165,824) is one such pair.
 
@@ -34,27 +34,50 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       chunk ends on CPU; no served request has run atomic prefill spans through a `TerminalPrefill`
       graph.
 
-- [ ] Prepare a core from the reproduction arguments a rope-scaled core records. The preparation
-      record of a Flash Next core exported on `c915b5f0` with `--rope-parameters`, `--recipe` and
-      `--draft-model` holds all three flags, and `tests/cli/test_reproduction_arguments.py` checks
-      them on a locally declared recipe; no core has been prepared from recorded arguments and
-      compared with the core that recorded them.
+- [ ] Prepare a core from the reproduction arguments a checkpoint-directory core records. The
+      preparation record of the Flash Next core exported on `9375d679` from a YaRN checkpoint
+      directory holds `--recipe qwen38`, `--force-moe-decode-a16`, `--speculative-method dflash2`
+      and the draft folder's name, and `tests/cli/test_reproduction_arguments.py` checks `--recipe`
+      on two synthetic recipes; no core has been prepared from recorded arguments and compared with
+      the core that recorded them.
 
 - [ ] Run `.github/workflows/container.yml` and `.github/workflows/release.yml` on GitHub from a
       `vMAJOR.MINOR.PATCH-rN` tag. The tag checks of both workflows are tested as shell scripts and
-      `scripts/set_release_version.py` stamps `0.3.2-r2` on x86_64 Linux; unobserved are the second
+      `scripts/set_release_version.py` stamps `0.4.1-r1` on x86_64 Linux; unobserved are the second
       tag filter matching a revision tag, the image build and its version check, the arm64 Linux and
       both Windows build jobs with a revision version, publication, and whether `gh release create
       --generate-notes` marks a revision release as the latest.
 
 - [ ] Measure the peak memory of a cold build of the serving image (`docker build` of `Dockerfile`).
-      The build of the tree stamped `0.3.2-r2` reused a cached Cargo target directory and finished
-      in 33 seconds, so it does not bound a build without that cache.
+      The build of the tree stamped `0.4.1-r1` reused BuildKit's cached Cargo output and finished
+      in about one minute, so it does not bound a build without that cache.
 
-- [ ] Run the GPU tests on upstream `c915b5f0`. The fork's suites ran on that base in
-      CPU-only containers: `pytest tests -q` skips 457 tests and the six `cargo test` commands
-      ignore 88. Tests that need `FLARE_RUN_CUDA_TESTS=1`, assigned devices, a checkpoint or a
-      running service have not run on this base.
+- [ ] Run the GPU tests on upstream `9375d679`. The fork's suites ran on that base in
+      CPU-only containers: `pytest tests -q` skips 446 tests and the six `cargo test` commands
+      ignore 8. Of the tests that need `FLARE_RUN_CUDA_TESTS=1`, assigned devices, a checkpoint or
+      a running service, only the recipes fork's `qwen38` and dense Qwen fused-rotation tests have
+      run on this base, on an RTX 5060 Ti; the tensor-parallel cases need two GPUs.
+
+- [ ] Report FlashInfer's 13 failing tests for the kernel families `qwen38` prepares. On the pin
+      `Raydius/flashinfer@d0301ec6` and on `675984cd`, run on an RTX 5060 Ti: nine
+      `test_mtp_feedback.py` cases read `Binding.execution`, which upstream's `Binding` lacks; two
+      `test_gemm_mxfp8_linear.py` cases call `quantize_block_fp8_linear_input_mxfp8` without its
+      required `plan`; `test_quantized_graph_and_dispatch[mxfp8]` expects the `auto` path, which
+      takes A16 for 9 rows, to equal the `quantized` path exactly; and
+      `test_a16_expanded_scales_reuse_the_planned_launch_for_live_counts` matches the native output
+      exactly but finds a staging buffer unwritten. Close when upstream FlashInfer fixes or removes
+      them, or a pin passes them.
+
+- [ ] Load the published core `raydollete/Qwen3.8-Flash-Next-HyperFlare-A16-Abliterated-1M`,
+      exported with `v0.3.2-r2`, on the `v0.4.1-r1` serving image and serve a request. Every
+      engine version must load cores of earlier versions; this pair has not been run.
+
+- [ ] Move the DaisyRose-27B DSpark profile to this base. On `v0.4.1-r1` it needs a checkpoint
+      directory whose `config.json` carries the DaisyRose model card's YaRN block in place of the
+      retired `daisyrose-27b-yarn4` alias, and `--speculative-method dspark` as an export flag in
+      place of the removed configuration key; the console sends the flag to images of this base. The
+      profile stays on the image that exported it, and no dense YaRN or DSpark core has been exported
+      on this base.
 
 - [ ] Fetch the Muse Spark chat template for the frontend tests.
       `tests/frontend/prepare_templates.py --recipe muse_spark` fails because the model repository
