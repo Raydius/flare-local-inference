@@ -2896,6 +2896,7 @@ fn prompt_lookahead_packing_distributes_budget_across_single_multi_and_mixed_lan
                 growable_output: false,
                 preserve_message_anchor: false,
                 cache_write_policy: Default::default(),
+                atomic_spans: Vec::new(),
             })
             .unwrap();
         admissions[h.slot as usize] = Some(Admission {
