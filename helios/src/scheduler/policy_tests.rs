@@ -3982,6 +3982,7 @@ fn retiring_boundary_capture_stamps_terminal_start_and_resuming_capture_leaves_i
             growable_output: false,
             preserve_message_anchor: false,
             cache_write_policy: Default::default(),
+            atomic_spans: Vec::new(),
         })
         .unwrap();
     initialize(&mut s, handle);
@@ -7210,6 +7211,7 @@ fn cold_scored_prefill_checkpoint_cuts_and_atomic_spans_use_natural_fit_discover
             growable_output: false,
             preserve_message_anchor: false,
             cache_write_policy: Default::default(),
+            atomic_spans: Vec::new(),
         })
         .unwrap();
     assert_eq!(measured_step(&mut scored, 150_000, 0).kind, GraphKind::Init);
@@ -7240,6 +7242,7 @@ fn cold_scored_prefill_checkpoint_cuts_and_atomic_spans_use_natural_fit_discover
             growable_output: false,
             preserve_message_anchor: false,
             cache_write_policy: Default::default(),
+            atomic_spans: Vec::new(),
         })
         .unwrap();
     assert_eq!(measured_step(&mut cut_sched, 150_000, 0).kind, GraphKind::Init);
@@ -7334,6 +7337,7 @@ fn run_turn_to_completion(
             growable_output: false,
             preserve_message_anchor: false,
             cache_write_policy: Default::default(),
+            atomic_spans: Vec::new(),
         })
         .unwrap();
     let reused = s.request(h).unwrap().admission_reused_tokens;
