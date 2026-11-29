@@ -392,17 +392,6 @@ mod tests {
             ImageSettings::Radio {},
             ImageSettings::Glm {},
             ImageSettings::PaddedGrid {},
-            ImageSettings::Glm {},
-            ImageSettings::PatchMerge(PatchMergeImageSettings {
-                patch_size: 14,
-                min_pixels: 3136,
-                max_pixels: 451584,
-                image_mean: [0.48145466, 0.4578275, 0.40821073],
-                image_std: [0.26862954, 0.26130258, 0.27577711],
-                image_token: "image".into(),
-                start_token: "start".into(),
-                end_token: "end".into(),
-            }),
             ImageSettings::MuseGlimmer(MuseGlimmerImageSettings {
                 patch_size: 14,
                 merge_size: 2,

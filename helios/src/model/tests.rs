@@ -2359,6 +2359,7 @@ fn prompt_lookahead_packing_distributes_budget_across_single_multi_and_mixed_lan
                 grammar_constrained: false,
                 prompt_logprobs: false,
                 growable_output: false,
+                atomic_spans: Vec::new(),
             })
             .unwrap();
         admissions[h.slot as usize] = Some(Admission {

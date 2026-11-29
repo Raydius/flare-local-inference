@@ -3508,6 +3508,7 @@ fn retiring_boundary_capture_stamps_terminal_start_and_resuming_capture_leaves_i
             grammar_constrained: false,
             prompt_logprobs: false,
             growable_output: false,
+            atomic_spans: Vec::new(),
         })
         .unwrap();
     initialize(&mut s, handle);
@@ -6072,6 +6073,7 @@ fn cold_scored_prefill_checkpoint_cuts_and_atomic_spans_use_natural_fit_discover
             grammar_constrained: false,
             prompt_logprobs: true,
             growable_output: false,
+            atomic_spans: Vec::new(),
         })
         .unwrap();
     assert_eq!(measured_step(&mut scored, 150_000, 0).kind, GraphKind::Init);
@@ -6099,6 +6101,7 @@ fn cold_scored_prefill_checkpoint_cuts_and_atomic_spans_use_natural_fit_discover
             grammar_constrained: false,
             prompt_logprobs: false,
             growable_output: false,
+            atomic_spans: Vec::new(),
         })
         .unwrap();
     assert_eq!(measured_step(&mut cut_sched, 150_000, 0).kind, GraphKind::Init);
@@ -6188,6 +6191,7 @@ fn run_turn_to_completion(
             grammar_constrained: false,
             prompt_logprobs: false,
             growable_output: false,
+            atomic_spans: Vec::new(),
         })
         .unwrap();
     let reused = s.request(h).unwrap().admission_reused_tokens;
