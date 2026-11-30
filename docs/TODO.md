@@ -14,12 +14,12 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       unconditional `MADV_HUGEPAGE` under synchronous THP defragmentation.
 
 - [ ] Load a core on a GPU whose maximum persisting L2 cache size is below the size the core
-      records, on each path that applies context limits: a context Helios creates, a retained
-      primary context, and the worker and compute contexts of a persistent-worker partition
-      (`apply_context_limits` in `helios/src/runtime_core/mod.rs`). The unit tests drive that
-      function with recording closures. On upstream `9375d679` no core has been loaded on such a device
-      on any of the three paths. An RTX 5060 Ti (maximum 20,971,520 bytes) loading a core exported
-      on an RTX PRO 6000 (25,165,824) is one such pair.
+      records, on the two paths that apply context limits for a core declaring a persistent
+      worker: a retained primary context, and the worker and compute contexts of the
+      persistent-worker partition (`apply_context_limits` in `helios/src/runtime_core/mod.rs`).
+      The unit tests drive that function with recording closures, and no core has been loaded
+      on such a device on either path. An RTX 5060 Ti (maximum 20,971,520 bytes) loading a core
+      exported on an RTX PRO 6000 (25,165,824) is one such pair.
 
 - [ ] Decide whether a depth that offered a history copy belongs in the acceptance population fed
       from GPU confidence (`observe_packed_forecasts` in `helios/src/scheduler/rounds.rs`). The
