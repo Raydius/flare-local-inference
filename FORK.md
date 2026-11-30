@@ -76,8 +76,11 @@ base/current (tag → an upstream recipes commit)
 
 - **`main`** mirrors `upstream/main` of `local-inference-lab/hyperflare-recipes` and is only
   fast-forwarded.
-- **`base/current`** names the upstream recipes commit `deploy` sits on. Upstream recipes has no
-  release tags; choose the last upstream recipes commit dated before the core base commit.
+- **`base/current`** names the upstream recipes commit `deploy` sits on. It moves in every core
+  base move, never separately and never skipped. When the owner's core target is the latest
+  upstream `main`, the recipes target is the latest upstream recipes `main`. For a named core
+  tag or commit, upstream recipes has no release tags, so the target is the last upstream recipes
+  commit dated before it.
 - **`deploy`** carries the fork's recipes and recipe changes. Its `pyproject.toml` names
   `ignition` by the core fork's URL and one exact core commit, and FlashInfer by the fork's
   revision; `uv.lock` records both. Upstream's own lock floats on core's `main`.
@@ -106,6 +109,11 @@ replayed stack for the gate, in an image built from the commits under test. No t
 older commit or tag, and no image built from an older commit is a test environment, including
 the image that serves the operator's profile before the move. A result from an older commit or
 image says nothing about the move and does not count toward any step below.
+
+A base move always moves both forks: the core fork and the recipes fork, each onto its target,
+in the same move. Every step below applies to both. A move of the core fork alone is incomplete:
+no gate counts, no image is handed over and no release is tagged until both forks sit on their
+targets.
 
 The checks of a base move are the steps below and nothing else. A previous move's record is not a
 checklist: a suite, model check, kernel suite or export it ran is not added to a later move
