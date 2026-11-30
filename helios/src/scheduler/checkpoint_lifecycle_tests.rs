@@ -1009,6 +1009,7 @@ fn deferred_prefill_reservations_match_lifecycle_model() {
             growable_output: false,
             preserve_message_anchor: false,
             cache_write_policy: Default::default(),
+            atomic_spans: Vec::new(),
         })
         .unwrap();
     let init = s.plan().unwrap();
