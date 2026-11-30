@@ -640,8 +640,6 @@ mod tests {
             speculative_fixed_width: None,
             speculative_token_capacity: 512,
             decode_weight_bytes: 0,
-            history_drafts: true,
-            speculative_proposal_source: Default::default(),
         }
     }
 

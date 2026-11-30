@@ -216,6 +216,7 @@ fn generic_core_parameters_resolve_pack_and_enforce_text_forward_contracts() {
         prompt_logprobs: false,
         growable_output: false,
         preserve_message_anchor: false,
+        atomic_spans: Vec::new(),
     };
     // Parameterless plan_admission/admit reject declaring cores at admission time
     // rather than building plans without core-parameter prefix identity.
@@ -470,6 +471,7 @@ fn core_parameters_pack_sparse_permuted_rows_and_preserve_prefix_values() {
         prompt_logprobs: false,
         growable_output: false,
         preserve_message_anchor: false,
+        atomic_spans: Vec::new(),
     };
     let requests = [0.125f32, 0.25, 0.5, 0.75]
         .into_iter()
