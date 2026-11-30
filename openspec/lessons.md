@@ -86,3 +86,11 @@ entries you consulted.
 - Resolution: upstream `AGENTS.md` requires a `Discord:` line in every PR description (line 144), the repository prose skill for all prose (line 46), unrun checks in `docs/TODO.txt` (line 57), and a maintainer request or demonstrated defect behind every edit, with agent suggestions alone not counting (lines 165 to 168). `docs/design-review.md` line 22 reserves new captured-graph operation contracts for the project owner.
 - Accelerator: before writing tasks for an upstream PR, run `git show upstream/main:AGENTS.md` and `git show upstream/main:docs/design-review.md` in each target repository and map every rule to a task clause; give each planned edit its requester, and drop an edit that has none.
 - Source: split-muse-glimmer-pr (2026-11-29)
+
+## a-rebase-tests-only-the-target-the-owner-named
+
+- Scenario: moving the fork stack to the upstream tag or commit the owner names, then testing the result.
+- Trap: `FORK.md` ran the gate "in a container from a `local/flare-ignition` image", named no image, and built the image from the replayed commits only at its last step. Each move therefore tested in whatever older image was on disk: the v0.4.1 move ran its baselines and FlashInfer comparison in the 0.3.2-r2 image, and the move to `e85019b9b` ran its gate in `08b3134a-e758d766`, built before the move. The procedure also gated intermediate rename commits older than the target.
+- Resolution: the owner's named tag or commit is the goal, and nothing older is ever a test target or test environment. `FORK.md` "Moving to a newer upstream" builds the image from the replayed commits before the gate (step 9), records the baseline at the target in that image, and runs no suite on intermediate commits.
+- Accelerator: before any test command of a rebase, compare the image's `org.opencontainers.image.revision` label and the mounted tree's `HEAD` with the commits under test; stop when either names an older commit.
+- Source: rebase onto upstream e85019b9 (2026-11-30)
