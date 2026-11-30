@@ -351,6 +351,10 @@ older commit or tag, and no image built from an older commit is a test environme
 the image that serves the operator's profile before the move. A result from an older commit or
 image says nothing about the move and does not count toward any step below.
 
+A base move never runs the scheduling simulator's estimator catalog
+(`python -m scripts.scheduling_sim.learning`, any preset): it saturates every host core for
+most of an hour, and the owner has forbidden it on this host.
+
 **Before the replay**
 
 1. Move to the upstream tag or commit the owner names, and record the target by commit, never
