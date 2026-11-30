@@ -13,6 +13,42 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       for `eos::map_host` (#616). Also audit `selene-manager/src/arena.rs` for
       unconditional `MADV_HUGEPAGE` under synchronous THP defragmentation.
 
+- [ ] Restore the host copy substitution and history drafts that upstream `c146d7be6`
+      (#620) removed: the copy curve and mask argument of `AcceptanceProfile::observe`,
+      `Scheduler::history_proposal`, `helios/src/scheduler/decoded_history.rs`,
+      `flare run --history-drafts`, and the MiMo V2.6 Pro and Nemotron 3.5 Bolt copy
+      buffers. Rebase them onto the scheduler #644 and #645 rewrote (`policy.rs`,
+      `rounds.rs`, `utility.rs`, `cost.rs`) and relax the export rejection in
+      `heliopause/src/export/binding.rs`. Remove when the retired rows' probes pass on the
+      new base and the fixed-7 A/B of `qualify/results/dflash2-history-drafts/` reproduces.
+
+- [ ] Export and serve the operator's Qwen profile, Muse Glimmer and Elephant-1 on
+      `v0.5.0-r1`. The 2026-11-30 base move ran no export at the operator's instruction, so
+      step 11's served checks are outstanding and the console profiles keep serving the
+      packages prepared on `v0.4.1-r1`. Remove when all three export and pass their served
+      checks on the new kernels and capacities.
+
+- [ ] Run the Kani sequential proofs, `cargo kani --manifest-path helios/Cargo.toml --lib`.
+      `cargo-kani` is not installed on this host, and the move changed completion-vector and
+      span validation paths. Remove when the harnesses run on the replayed tip.
+
+- [ ] Run `tests/frontend/prepare_templates.py` with a Hugging Face identity that can read
+      `meta-models/Muse-Spark-Open-816B-A42B-NVFP4`; it returns 403 here, so the six
+      `helios` tests that render prepared templates (`frontend::jinja`, `frontend::templates`
+      and one decode test) did not run on the new base. Remove when
+      `FLARE_TEST_TEMPLATE_DIR` resolves for them and they pass.
+
+- [ ] Rerun FlashInfer's kernel-family GPU tests on the pinned `cfc2c0d7` and apply
+      `flashinfer-gdn-head-ratio.patch` to it at the next image build. On `d0301ec6` the
+      family tests failed 13 of 1,250 cases, the same 13 as on `675984cd`, and the patched
+      GDN operators passed on an RTX 5060 Ti. Remove when both run on the locked revision.
+
+- [ ] Scope or justify the five b12x compile factories upstream added without a
+      preparation-scope memo: `compile_selected_gather`, `compile_swiglu_down`,
+      `compile_mxfp8_tc_gemv`, `compile_grouped_woa_tc_gemv` and `_compile_fused_verify`.
+      The fork's carried inventory guard records them as exceptions; remove when each is
+      decorated or has a stated reason upstream.
+
 - [ ] Load a core on a GPU whose maximum persisting L2 cache size is below the size the core
       records, on the two paths that apply context limits for a core declaring a persistent
       worker: a retained primary context, and the worker and compute contexts of the
