@@ -271,6 +271,42 @@ base/current (tag → an upstream commit)
   Qwen profile (from a YaRN checkpoint directory), Muse Glimmer and Elephant-1 were exported on
   this base and passed their served checks before `deploy` moved in both forks. Pre-rebase refs:
   `backup/pre-rebase-20261128-*` tags.
+  **2026-11-30: moved to upstream `e85019b9`** (49 commits past `9375d679`, 10 past the
+  newest upstream tag `v0.5.0` at `0a8c20f4`, whose tag object is `45fca7cfb`). The stack
+  replays 169 commits: 13 conflicts stopped and resolved, 1 commit skipped and 3 left empty,
+  165 carried, with one line of every conflicted commit in the conflict log. Retired with the
+  range: the host copy substitution and history drafts (`95752d66`, `83e8c54f2`, `402b416f`,
+  `6657f7e5`, `6f25f494d`, `316a51f91`, `043448f57`) by upstream `c146d7be6` (#620), which
+  also makes export reject a core carrying `history_drafts`; upstream recipes removed its
+  side in `1bd120f8` (#94). Fitted to upstream's rewrite: the block-end-marker spans
+  (`5acb610d`, `6d67fd70`) and the fork's `RequestSpec::atomic_spans`, which upstream still
+  lacks (0 hits at the tip, 55 references carried), against #644 and #645's `policy.rs`,
+  `rounds.rs`, `utility.rs` and `cost.rs`; `ignition/preparation/runtime_core_pb2.py` is
+  regenerated from the merged proto with `grpcio-tools` 1.86.0, never hand-merged, and its
+  parsed descriptor carries both upstream's `ModelContract.core_parameters` (#628) and the
+  fork's `ImagePreparationKind.MUSE_GLIMMER_IMAGE_PREPARATION`. The FlashInfer pin is re-cut
+  on `274eb290` as `Raydius/flashinfer@cfc2c0d7` (branch `rebase-20261130-evict`): the two
+  eviction cases the fork owns fail on unmodified `274eb290` and all 23 carried cases pass
+  pinned, measured on an RTX 5060 Ti; the carried inventory now records five compile
+  factories upstream added without a preparation memo ([docs/TODO.md](docs/TODO.md)). Gates on
+  the replayed tip: `pytest tests -q` in `local/flare-ignition:08b3134a-e758d766` with
+  `heliopause` rebuilt from the tree and the pinned FlashInfer installed, 2,513 passed, 458
+  skipped, 0 failed; `cargo test --locked --release` for `eos`, `selene` (548 passed, 0
+  failed), `selene-manager` (187 library, and 3 in `rank_processes`), `helios` with
+  `--features runtime-core,server` (1,776 passed, 6 failed, the six needing the gated
+  templates), `flare` (238 passed, 0 failed) and `flare-cli` (226 passed, 0 failed), run
+  non-root with `--ulimit memlock=-1` and a private `/dev/shm` because Docker's default
+  seccomp profile blocks `io_uring_setup` and root bypasses the read-only permissions three
+  tests set; the nine lifecycle models through `verification/helios-lifecycle/check.py`
+  (10 completed runs, no temporal errors, 20 Rust trace-conformance results ok); and
+  `scripts/scheduling_sim/learning.py` at `--preset screen` (12 configurations, 16 seeds)
+  and `--preset validate` (64 seeds) on the three nominated configurations. Not run on this
+  base: the operator's Qwen profile, Muse Glimmer and Elephant-1 exports and their served
+  checks, at the operator's instruction for this move; the Kani proofs, not installed here;
+  the six gated template tests; and FlashInfer's kernel-family GPU suite on the new revision
+  ([docs/TODO.md](docs/TODO.md)). The release is named `v0.5.0-r1`; the recipes fork carries
+  the pin and keeps `72498d4a` as `base/current`, with its own base move still open.
+  Pre-rebase refs: `backup/pre-rebase-20261130-*` tags.
 - **Moving to a newer upstream:** follow [Moving to a newer upstream](#moving-to-a-newer-upstream).
 
 ### The recipes fork
