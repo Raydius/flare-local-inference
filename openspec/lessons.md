@@ -78,3 +78,11 @@ entries you consulted.
 - Resolution: the launcher calls `main()` under `if __name__ == "__main__"`, and the image build imports it as `__mp_main__` and fails when the argument parser is reached (`build/flare-ignition/check_ignition_launcher.py` in `vllm-env`).
 - Accelerator: when a build step writes an entry-point script, add a build-time import of it under the name `__mp_main__` before trusting the image.
 - Source: rebase-forks-onto-upstream-v0-3-2 (2026-11-26)
+
+## read-upstreams-contribution-rules-before-planning-a-pr
+
+- Scenario: planning the split of PR #229 into a runtime PR and a linked recipes PR for Muse Glimmer.
+- Trap: the plan took the maintainer's triage comment and the automated review as the whole list of what the PRs must satisfy, and added five edits from its own defect hunt. It never opened the two repositories' `AGENTS.md` at the tips the branches are cut on.
+- Resolution: upstream `AGENTS.md` requires a `Discord:` line in every PR description (line 144), the repository prose skill for all prose (line 46), unrun checks in `docs/TODO.txt` (line 57), and a maintainer request or demonstrated defect behind every edit, with agent suggestions alone not counting (lines 165 to 168). `docs/design-review.md` line 22 reserves new captured-graph operation contracts for the project owner.
+- Accelerator: before writing tasks for an upstream PR, run `git show upstream/main:AGENTS.md` and `git show upstream/main:docs/design-review.md` in each target repository and map every rule to a task clause; give each planned edit its requester, and drop an edit that has none.
+- Source: split-muse-glimmer-pr (2026-11-29)
