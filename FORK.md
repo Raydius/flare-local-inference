@@ -208,9 +208,10 @@ most of an hour, and the owner has forbidden it on this host.
     fork tooling.
 11. Build the release image from the commits step 9 passed on, with
     `build.sh <core> <recipes> <version>`; it differs from step 9's image only by the version.
-    Export only the profiles the operator names for the move, with that image, and serve each
-    core: a correct answer to a fixed prompt, a multi-turn chat, and an image request when the
-    replaced core accepted images. Move `deploy` and tag the release only after it serves.
+    Hand the image tag to the operator and stop. The operator chooses, names and runs the
+    exports and served checks; the agent preparing the move never starts an export, never
+    creates or edits a console profile, and never picks which profiles to export. Move `deploy`
+    and tag the release only after the operator reports that the exported cores serve.
 12. Record the move in `base/current`, the backup tags and README's patch tables, and list the
     checks it did not run in [docs/TODO.md](docs/TODO.md). Write no other record of it in this
     repository.
@@ -239,8 +240,7 @@ core ref. With no arguments it builds both forks' `deploy`. The build applies th
 patches in its directory to the installed package and fails when one no longer applies, and it
 fails unless the `ignition` entry point is the recipes fork's CLI.
 
-Then in the console: duplicate a Flare profile into a dated one and set its Docker image to the
-image tag.
+The operator then creates the console profiles for the image and runs the exports.
 
 ## Tests
 
