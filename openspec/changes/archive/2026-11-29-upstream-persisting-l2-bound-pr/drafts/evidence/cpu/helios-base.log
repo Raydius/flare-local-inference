@@ -1,0 +1,120 @@
+     Running unittests src/lib.rs (/target/release/deps/flare_helios-6344d99fac62fe6b)
+test core::cache::selection_tests::failed_default_clear_keeps_the_selected_entry ... FAILED
+test core::cache::tests::companion_names_avoid_file_directory_ancestor ... [    OK    ] Verify frontend payloads.  0 bytes  0.0s
+test core::cache::tests::store_slice_streams_multi_block_payloads_and_holds_its_guard ... [    OK    ] Verify and publish rank 0 data.  25 source bytes verified  0.0sok
+test core::cache::tests::ready_targets_retain_optional_sources_without_requiring_hints ... [    OK    ] Validate core publication.  1 deployments  0.0s
+test core::cache::tests::verify_ready_uses_the_installed_external_tensor_locator ... ok[ PENDING  ] Verify and publish rank 0 data.  0.0s
+test core::conversion::tests::encoded_piece_packing_allows_rotation_but_not_other_semantics ... [    OK    ] Verify source payloads.  48 source bytes verified  0.0sok
+test core::conversion::tests::existing_outputs_are_never_removed_by_a_failed_conversion ... [    OK    ] Verify source payloads.  53 source bytes verified  0.0s
+test core::conversion::tests::pack_then_unpack_preserves_signed_bytes_and_stored_executables ... [    OK    ] Verify and publish rank 0 data.  25 source bytes verified  0.0sok
+test core::derivation::tests::checked_arithmetic_rejects_overflowing_axes ... [ PENDING  ] Compress and publish rank 0 executables.  0.0s
+test core::derivation::tests::wire_derivations_convert_validate_and_materialize ... ok[    OK    ] Sign and publish core metadata.  20493 metadata bytes  0.0s
+test core::derivation::tests::strided_copy_and_pattern_fill_preserve_window_and_phase_edges ... [    OK    ] Verify frontend payloads.  0 bytes  0.0s
+test core::export::cache_tests::explicit_weight_reuse_requires_every_occurrence_to_reference_the_exact_lease ... ok[ PENDING  ] Verify frontend payloads.  0.0s
+test core::export::tests::install_path_bytes_rechecks_the_reopened_pinned_slice ... [    OK    ] Verify and publish rank 0 data.  17 source bytes verified  0.0sok
+test core::inverse::tests::mixed_duplicate_and_novel_rectangular_runs_are_clipped ... [ PENDING  ] Verify and publish rank 1 data.  0.0sok
+test core::naming::tests::unknown_device_labels_are_explicit_and_never_use_sm_names ... [    OK    ] Verify frontend payloads.  0 bytes  0.0sok
+test core::prepared_weights::tests::early_initializer_coalescing_preserves_zero_length_rejection ... [    OK    ] Verify and publish shared data.  0 source bytes verified  0.0sok
+test core::schema::tests::initializers_must_be_disjoint_and_in_bounds ... [ PENDING  ] Publish shared data.  0.0s
+test engram::cache::tests::advisory_insert_does_not_evict_unconsumed_pinned_rows_when_set_is_full ... [ PENDING  ] Verify frontend payloads.  0.0s
+test core::protection::tests::zstd_round_trip_streams_one_bounded_frame ... [    OK    ] Verify and publish shared data.  0 source bytes verified  0.0s
+test frontend::images::radio::tests::geometry_matches_checkpoint_processor ... [    OK    ] Verify and publish shared data.  0 source bytes verified  0.0sok
+test frontend::jinja::tests::prepared_templates_keep_their_own_controls_for_ordinary_requests ... FAILED
+test frontend::jinja::tests::prepared_templates_mark_request_strings_and_object_keys_ordinary ... FAILED
+test frontend::jinja::tests::qwen_content_macro_keeps_hints_only_when_its_result_is_emitted ... FAILED
+test frontend::jinja::tests::recipe_templates_match_on_messages_tools_images_and_options ... FAILED
+test frontend::templates::tests::compatibility_requires_exact_legacy_bytes ... FAILED
+test frontend::images::tests::image_profiles_accept_five_images_within_the_total_patch_budget ... ok[    OK    ] Verify and publish rank 1 data.  17 source bytes verified  0.0s
+test grammar::strict::tests::strict_const_and_enum_enforce_exact_integer_range ... [    OK    ] Validate core publication.  1 deployments  0.0s
+test grammar::strict::tests::strict_literal_assertions_cannot_silently_drop_a_pattern ... [    OK    ] Verify frontend payloads.  27 bytes  0.0sok
+test model::contract::tests::startup_tuning_outputs_cannot_alias_cache_storage ... [    OK    ] Verify frontend payloads.  27 bytes  0.0sok
+test runtime_core::model::identity_tests::legacy_identity_reads_the_signed_index_fields ... [    OK    ] Verify and publish rank 1 data.  17 source bytes verified  0.0sok
+test runtime_core::model::tests::peer_ownership_covers_virtual_extents_before_cache_backing ... [ PENDING  ] Verify frontend payloads.  0.0s
+test runtime_core::protobuf::tests::image_contract_contains_only_the_selected_profile ... [    OK    ] Verify and publish shared data.  85 source bytes verified  0.0s
+test runtime_core::selection::tests::draft_limit_comes_from_draft_declarations_not_verification_capacity ... [    OK    ] Compress and publish rank 2 executables.  20 plaintext bytes  0.0sok
+test runtime_core::selection::tests::globals_remain_even_when_their_module_has_no_selected_kernel ... [ PENDING  ] Sign and publish core metadata.  0.0s
+test scheduler::boundary_tests::atomic_prefill_spans_keep_bidirectional_inputs_together ... ok[    OK    ] Verify frontend payloads.  27 bytes  0.0s
+test scheduler::boundary_tests::every_message_endpoint_can_restore_after_a_changed_following_turn ... [    OK    ] Verify and publish rank 0 data.  58 source bytes verified  0.0s
+test scheduler::cache_memory::tests::joint_quote_reserves_overlapping_rows_and_rejects_stale_ownership ... [ PENDING  ] Verify and publish rank 1 data.  0.0s
+test scheduler::checkpoint_lifecycle_tests::deferred_prefill_reservations_match_lifecycle_model ... [    OK    ] Compress and publish rank 2 executables.  20 plaintext bytes  0.0s
+test scheduler::checkpoints::tests::short_terminal_endpoint_evicts_older_non_root_endpoint_keeping_parent_anchor_intact ... [ PENDING  ] Verify and publish rank 0 data.  0.0sok
+test scheduler::checkpoints::tests::zero_fraction_partial_prefix_hit_and_preemption_preserve_single_anchor_contract ... [    OK    ] Validate core publication.  1 deployments  0.0s
+test engram::reader::tests::resident_load_covers_parallel_chunks_and_rejects_truncated_planes ... [ PENDING  ] Validate core publication.  0.0s
+test scheduler::policy_tests::mixed_cost_observations_and_expiry_are_specific_to_both_token_capacities ... [    OK    ] Compress and publish rank 0 executables.  18 plaintext bytes  0.0s
+test scheduler::tests::completion_refreshes_terminal_and_prompt_recency_after_other_requests_finish ... [    OK    ] Verify and publish rank 0 data.  58 source bytes verified  0.0s
+test scheduler::tests::graph_duration_median_excludes_host_delay_and_queue_wait ... [    OK    ] Verify and publish rank 1 data.  58 source bytes verified  0.0sok
+test scheduler::tests::speculative_output_limit_masks_rows_without_queueing_terminal_work ... [    OK    ] Compress and publish rank 0 executables.  18 plaintext bytes  0.0sok
+test server::observation_tests::typed_status_and_wire_messages_preserve_admission_and_execution_boundaries ... [ PENDING  ] Compress and publish rank 1 executables.  0.0sok
+test server::models::tests::ollama_http_discovery_resolves_aliases_and_validates_requests ... [    OK    ] Compress and publish rank 1 executables.  20 plaintext bytes  0.0s
+test server::protocol::decode::native_prompt_tests::messages_image_hints_end_after_expansion_for_text_and_segmented_templates ... FAILED
+test execution::rendezvous::tests::ranks_join_once_from_one_export_and_exchange_records ... ok[ PENDING  ] Verify and publish shared data.  0.0s
+test server::protocol::tests::chat_history_without_call_ids_retains_template_semantics ... [ PENDING  ] Validate core publication.  0.0s
+test server::runtime::phase_tests::host_restore_wait_does_not_block_other_requests_or_cancellation ... [ PENDING  ] Compress and publish rank 0 executables.  0.0s
+test server::runtime::phase_tests::reasoning_budget_does_not_inject_a_close_inside_a_tool_call ... [    OK    ] Compress and publish rank 1 executables.  18 plaintext bytes  0.0s
+test server::runtime::phase_tests::reasoning_budget_omits_only_the_forced_tokens_logprob ... ok[ PENDING  ] Validate core publication.  0.0s
+test server::runtime::phase_tests::shutdown_retains_the_store_without_closing_when_the_executor_did_not_drain ... [    OK    ] Verify and publish rank 1 data.  17 source bytes verified  0.0s
+test server::runtime::tests::general_sampler_handles_mixed_positive_temperatures_with_matching_epochs ... ok[    OK    ] Validate core publication.  1 deployments  0.0s
+test startup::banner::tests::art_and_style_tables_have_matching_dimensions_and_valid_keys ... [    OK    ] Compress and publish rank 1 executables.  20 plaintext bytes  0.0s
+---- core::cache::selection_tests::failed_default_clear_keeps_the_selected_entry stdout ----
+thread 'core::cache::selection_tests::failed_default_clear_keeps_the_selected_entry' (1106) panicked at src/core/cache.rs:8837:54:
+---- frontend::jinja::tests::prepared_templates_keep_their_own_controls_for_ordinary_requests stdout ----
+thread 'frontend::jinja::tests::prepared_templates_keep_their_own_controls_for_ordinary_requests' (4496) panicked at src/../tests/support/templates.rs:19:49:
+prepared test template must exist: Os { code: 2, kind: NotFound, message: "No such file or directory" }
+---- frontend::jinja::tests::prepared_templates_mark_request_strings_and_object_keys_ordinary stdout ----
+thread 'frontend::jinja::tests::prepared_templates_mark_request_strings_and_object_keys_ordinary' (4497) panicked at src/../tests/support/templates.rs:19:49:
+prepared test template must exist: Os { code: 2, kind: NotFound, message: "No such file or directory" }
+---- frontend::jinja::tests::qwen_content_macro_keeps_hints_only_when_its_result_is_emitted stdout ----
+thread 'frontend::jinja::tests::qwen_content_macro_keeps_hints_only_when_its_result_is_emitted' (4498) panicked at src/../tests/support/templates.rs:19:49:
+prepared test template must exist: Os { code: 2, kind: NotFound, message: "No such file or directory" }
+---- frontend::jinja::tests::recipe_templates_match_on_messages_tools_images_and_options stdout ----
+thread 'frontend::jinja::tests::recipe_templates_match_on_messages_tools_images_and_options' (4506) panicked at src/../tests/support/templates.rs:19:49:
+prepared test template must exist: Os { code: 2, kind: NotFound, message: "No such file or directory" }
+---- frontend::templates::tests::compatibility_requires_exact_legacy_bytes stdout ----
+thread 'frontend::templates::tests::compatibility_requires_exact_legacy_bytes' (4540) panicked at src/../tests/support/templates.rs:19:49:
+prepared test template must exist: Os { code: 2, kind: NotFound, message: "No such file or directory" }
+---- server::protocol::decode::native_prompt_tests::messages_image_hints_end_after_expansion_for_text_and_segmented_templates stdout ----
+thread 'server::protocol::decode::native_prompt_tests::messages_image_hints_end_after_expansion_for_text_and_segmented_templates' (7013) panicked at src/../tests/support/templates.rs:19:49:
+prepared test template must exist: Os { code: 2, kind: NotFound, message: "No such file or directory" }
+test result: FAILED. 1746 passed; 7 failed; 46 ignored; 0 measured; 0 filtered out; finished in 14.54s
+     Running tests/actual_qwen38_tp2.rs (/target/release/deps/actual_qwen38_tp2-d9e3f0a446fd5a88)
+test result: ok. 2 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/actual_w4a16.rs (/target/release/deps/actual_w4a16-0848b18919f6bdf0)
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/deepseek_encoder.rs (/target/release/deps/deepseek_encoder-42aec6bcf382fe39)
+test result: ok. 15 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/deepseek_frontend.rs (/target/release/deps/deepseek_frontend-49c25591db8a237f)
+test result: ok. 0 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/deepseek_output.rs (/target/release/deps/deepseek_output-733524a47e38bbf8)
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+     Running tests/deepseek_requests.rs (/target/release/deps/deepseek_requests-eb58e8bbd9f8e732)
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+     Running tests/glm_frontend.rs (/target/release/deps/glm_frontend-de54c95b3ad2bc36)
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/image_admission.rs (/target/release/deps/image_admission-d0baa09a3a458942)
+test result: ok. 0 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/instruction_boundary.rs (/target/release/deps/instruction_boundary-c5e8306ead5d6993)
+test result: ok. 0 passed; 0 failed; 8 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/message_boundaries.rs (/target/release/deps/message_boundaries-bd83431298bb4f62)
+test gemma_templates_preserve_reasoning_and_assistant_continuations ... FAILED
+test gemma_templates_checkpoint_preamble_messages_and_tool_rounds ... FAILED
+test gemma_templates_preserve_size_specific_thinking_prefixes ... FAILED
+---- gemma_templates_preserve_reasoning_and_assistant_continuations stdout ----
+thread 'gemma_templates_preserve_reasoning_and_assistant_continuations' (7816) panicked at tests/support/templates.rs:19:49:
+prepared test template must exist: Os { code: 2, kind: NotFound, message: "No such file or directory" }
+---- gemma_templates_checkpoint_preamble_messages_and_tool_rounds stdout ----
+thread 'gemma_templates_checkpoint_preamble_messages_and_tool_rounds' (7815) panicked at tests/support/templates.rs:19:49:
+prepared test template must exist: Os { code: 2, kind: NotFound, message: "No such file or directory" }
+---- gemma_templates_preserve_size_specific_thinking_prefixes stdout ----
+thread 'gemma_templates_preserve_size_specific_thinking_prefixes' (7817) panicked at tests/support/templates.rs:19:49:
+prepared test template must exist: Os { code: 2, kind: NotFound, message: "No such file or directory" }
+test result: FAILED. 11 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+     Running tests/ordinary_tokens.rs (/target/release/deps/ordinary_tokens-c64ac31377f8ff02)
+test result: ok. 0 passed; 0 failed; 7 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/parser_start.rs (/target/release/deps/parser_start-36bec5eff3767f01)
+test result: ok. 0 passed; 0 failed; 5 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/reasoning_delimiters.rs (/target/release/deps/reasoning_delimiters-0090209df81ab57c)
+test result: ok. 0 passed; 0 failed; 9 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/unverified_empty.rs (/target/release/deps/unverified_empty-80f5af60ffc176d9)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+cargo exit 101
