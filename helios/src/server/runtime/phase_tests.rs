@@ -9705,6 +9705,7 @@ fn core_parameter_preemption_preserves_prefix_identity_and_packed_value_on_forwa
         growable_output: true,
         preserve_message_anchor: false,
         cache_write_policy: Default::default(),
+        atomic_spans: Vec::new(),
     };
     let running = worker
         .active
