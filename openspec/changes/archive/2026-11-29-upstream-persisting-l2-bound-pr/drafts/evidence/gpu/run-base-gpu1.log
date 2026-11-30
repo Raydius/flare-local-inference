@@ -1,0 +1,5 @@
+[    OK    ] Verify core.  3 signatures  0.1s
+[    OK    ] Verify stored data.  22.7 MiB  0.0s
+[    OK    ] Prepare model.  1 rank  0.0s
+[  FAILED  ] Initialize GPU.  0.2s
+Error: cuCtxSetLimit failed (1, CUDA_ERROR_INVALID_VALUE): invalid argument
