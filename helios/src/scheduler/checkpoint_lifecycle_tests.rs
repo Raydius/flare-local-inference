@@ -994,6 +994,7 @@ fn deferred_prefill_reservations_match_lifecycle_model() {
             grammar_constrained: false,
             prompt_logprobs: false,
             growable_output: false,
+            atomic_spans: Vec::new(),
         })
         .unwrap();
     let init = s.plan().unwrap();

@@ -215,6 +215,7 @@ fn generic_core_parameters_resolve_pack_and_enforce_text_forward_contracts() {
         grammar_constrained: false,
         prompt_logprobs: false,
         growable_output: false,
+        atomic_spans: Vec::new(),
     };
     // Unified validation rejects out-of-range and non-canonical -0.0 values in plan_admission_with_core_parameters.
     let out_of_range =
@@ -462,6 +463,7 @@ fn core_parameters_pack_sparse_permuted_rows_and_preserve_prefix_values() {
         grammar_constrained: false,
         prompt_logprobs: false,
         growable_output: false,
+        atomic_spans: Vec::new(),
     };
     let requests = [0.125f32, 0.25, 0.5, 0.75]
         .into_iter()

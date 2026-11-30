@@ -121,6 +121,7 @@ fn packed_combined_packing_preserves_sparse_slot_keys_and_ceiling_padding() {
             max_new_tokens: 64, grammar_constrained: false, growable_output: false,
             atomic_spans: Vec::new(), }).unwrap();
         admissions[h.slot as usize] = Some(Admission { prompt_logprobs: false, handle: h,
+            sampling: SamplingParameters::default(), core_parameters: Default::default(),
             max_new_tokens: 64, prompt, data: PromptData { positions: (0..64).map(|i| [i; 3]).collect(),
                 vision_token_indices: vec![-1; 64], ..Default::default() }, grammar_mask: None, ignore_eos: true });
         handles.push(h);
