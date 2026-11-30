@@ -344,17 +344,25 @@ A base move replays the patch stack onto a newer upstream commit. Follow every s
 replay that finishes without a conflict is not evidence that the result is correct: git merges
 silently into code upstream restructured, and only the checks below find it.
 
+The target is the tag or commit the owner names, exactly. Every test, export and served check
+of the move runs on that target: on upstream at the target for the baseline, and on the
+replayed stack for the gate, in an image built from the commits under test. No test runs at an
+older commit or tag, and no image built from an older commit is a test environment, including
+the image that serves the operator's profile before the move. A result from an older commit or
+image says nothing about the move and does not count toward any step below.
+
 **Before the replay**
 
-1. Move to each upstream release tag when it is published, or to a commit past the newest tag
-   when the owner chooses one, and name the target by commit, never by the moving
-   `upstream/main`. A short range conflicts less than a long one.
+1. Move to the upstream tag or commit the owner names, and record the target by commit, never
+   by the moving `upstream/main`. A short range conflicts less than a long one.
 2. Work on a `wt/<change>` branch in its own worktree. `deploy` moves only after the gates below
    pass. Tag `deploy`, every `patch/NN` branch and `base/current` as `backup/pre-rebase-<date>-*`.
-3. Record upstream baselines with no fork code: at the target, and at each intermediate commit of
-   step 4, run `.venv/bin/python -m pytest tests -q` in a fresh environment and the per-crate
-   `cargo test` commands of `AGENTS.md`. Keep the full logs and a sorted list of failing test ids.
-   Run them in a container from a `local/flare-ignition` image without a GPU; the host shell
+3. Record the upstream baseline with no fork code, at the target only: run
+   `.venv/bin/python -m pytest tests -q` in a fresh environment and the per-crate `cargo test`
+   commands of `AGENTS.md`. Keep the full logs and a sorted list of failing test ids. Run them in
+   a container without a GPU from the image step 9 builds from the replayed commits, never from
+   an image built before the move, so baseline and gate share one environment at the target. The
+   baseline is recorded after that build and before the gate compares against it. The host shell
    cannot lock 64 MiB and has no `protoc`, OpenSSL or liburing headers. The container needs
    `--ulimit memlock=-1:-1`, `--shm-size 8g` (the Selene manager tests fill the default 64 MiB),
    a `zstd` binary (the legacy-core tests call it), `UV_PROJECT_ENVIRONMENT` set to the tree's own
@@ -368,7 +376,8 @@ silently into code upstream restructured, and only the checks below find it.
    each such commit first, then onto the target. Git follows a fork edit through a rename only at
    the commit that performs it.
    - When upstream moves directories into the recipes repository, replay onto the core commit
-     that renames them while both trees are still in core, and gate that result (step 9).
+     that renames them while both trees are still in core. That intermediate result is a replay
+     step, not a test target: check it with step 8, and run no test suite on it.
    - Divide the result by path: replay the core side onto the upstream commit that deletes the
      moved trees, and the recipes side onto the recipes commit whose trees equal core's at the
      rename commit (compare `git rev-parse <commit>:<directory>` in both repositories).
@@ -424,17 +433,19 @@ silently into code upstream restructured, and only the checks below find it.
    - for each record upstream added in the range that enumerates what a patch extends
      (preparation flags, the rebuild record, recipe registration, weight-container fields, tuning
      identities, declared costs), the patch's item is in it.
-9. Run the commands of step 3 on the result. It must add no failing test id to the baseline; fix
-   and rerun until it adds none.
+9. Set the recipes lock to the final core commit and build the preparation image from the two
+   replayed commits with `build.sh <core> <recipes>` in the image recipe, which refuses a lock
+   that names another core commit. Run the commands of step 3 on the result in that image. It
+   must add no failing test id to the baseline; fix and rerun until it adds none. A fix commit
+   makes a new pair of commits: rebuild the image from them before the rerun counts.
 10. Give every active patch in `README.md` a verdict on the new base: kept, adapted, or retired
     with the superseding upstream commit. A kept or adapted verdict needs a probe that fails on
     unpatched upstream. Run `NO_PUSH=1 scripts/fork/sync.sh` in each clone as the probe for the
     fork tooling.
-11. Set the recipes lock to the final core commit and build the preparation image from the two
-    commits with `build.sh <core> <recipes> <version>` in the image recipe, which refuses a lock
-    that names another core commit. Export the operator's profile with that image and serve the
-    core: a correct answer to a fixed prompt, a multi-turn chat, and an image request
-    when the replaced core accepted images. Move `deploy` and tag the release only after it serves.
+11. Build the release image from the commits step 9 passed on, with
+    `build.sh <core> <recipes> <version>`; it differs from step 9's image only by the version.
+    Export the operator's profile with that image and serve the core: a correct answer to a
+    fixed prompt, a multi-turn chat, and an image request when the replaced core accepted images. Move `deploy` and tag the release only after it serves.
 
 ## Before writing a patch: which layer?
 
