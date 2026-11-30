@@ -1,0 +1,148 @@
+{
+  "image_tag": "local/flare-ignition:08b3134a-e758d766",
+  "image_id": "sha256:1e879befe2b43618270cee6602dcae210c78b9c00b0179ba1fda3213275b04ee",
+  "core_head": "08b3134a89886dfeaf3541a99796429aa2cb2561",
+  "core_base": "0a8c20f4443229d2292853f9477886911e5f00c6",
+  "recipes_head": "8897d9ba766049d5b20ae674296a3be54932ff77",
+  "recipes_base": "18c9055ed5d9871373c366d8c2b8e9f3070d5f3c",
+  "test_build_head": "e758d76641484af6c6412581ec37b013149efd1c",
+  "flashinfer_commit": "86c9f67a",
+  "flashinfer_patch_applied": true,
+  "gpu_device": "NVIDIA RTX PRO 6000 Blackwell Workstation Edition (SM120, 96 GB)",
+  "profile_id": "2026-11-06-flare-muse-glimmer-1793992412838-copy-261106_205037-copy-261107_154827-copy-261115_155527-copy-261126_095643-copy-261128_182318-copy-261129_235102",
+  "profile_name": "2026-11-29 PR229 Muse Glimmer W4A4 c16",
+  "core_id": "gb202-tp1-202611300932",
+  "cache_entry": "/flare-packages/models/ckpt/gb202-tp1-202611300932",
+  "resolved_alias": "muse-glimmer-30b-w4a4",
+  "checkpoint_repository": "original-el8/Muse-Glimmer-30B-NVFP4",
+  "checkpoint_revision": "b47e1e9f77d9a86e18cda5e318c68c632a7fbe59",
+  "drafter_repository": "z-lab/Muse-Glimmer-30B-DFlash2",
+  "drafter_revision": "b54ffdd11fa9cfe2af370012e5763d492c904128",
+  "max_model_len": 1048576,
+  "v1_models": {
+    "id": "Muse-Glimmer-30B",
+    "root": "ckpt",
+    "max_model_len": 1048576,
+    "max_concurrency": 16,
+    "prefill_chunk_size": 4096,
+    "input_modalities": [
+      "text",
+      "image"
+    ],
+    "output_modalities": [
+      "text"
+    ]
+  },
+  "export_summary": {
+    "graphs": 165,
+    "compiled_forwards": 123,
+    "tuned_kernel_plans": 579,
+    "drafter_download_seconds": 45.0,
+    "load_weights_seconds": 2.0,
+    "load_draft_weights_seconds": 0.9,
+    "load_vision_weights_seconds": 1.6,
+    "construct_graph_catalog_seconds": 89.0,
+    "prepare_and_tune_kernels_seconds": 491.4,
+    "compile_model_forwards_seconds": 4499.8,
+    "warm_compiled_forwards_seconds": 650.2,
+    "export_native_core_seconds": 75.6
+  },
+  "serve_startup": {
+    "loaded_gpu_gib": 31.27,
+    "cache_budget_gib": 62.83,
+    "kv_pages": 77888,
+    "kv_tokens": 9969664,
+    "shared_snapshot_slots": 1054
+  },
+  "text_request": {
+    "prompt": "Reply in one sentence: what is the capital of France and what river flows through it?",
+    "reply": "The capital of France is Paris, which is traversed by the Seine River.",
+    "usage": {
+      "prompt_tokens": 74,
+      "completion_tokens": 115,
+      "total_tokens": 189,
+      "reasoning_tokens": 93
+    }
+  },
+  "image_request": {
+    "image": "256x256 PNG, left half RGB(255,0,0) red, right half RGB(0,0,255) blue",
+    "prompt": "What color is the left half of this image and what color is the right half? Answer in one short sentence.",
+    "reply": "The left half is red and the right half is blue.",
+    "usage": {
+      "prompt_tokens": 181,
+      "completion_tokens": 85,
+      "total_tokens": 266,
+      "image_tokens": 100,
+      "reasoning_tokens": 66
+    }
+  },
+  "smoke_speculative_metrics": {
+    "batch1_width16_rounds": 23,
+    "batch1_width16_accepted_drafts": 150,
+    "accepted_per_round": 6.521739130434782
+  },
+  "passkey_1m": {
+    "all_passed": true,
+    "grid": {
+      "1000000": {
+        "0.1": true,
+        "0.5": true,
+        "0.9": true
+      }
+    },
+    "cells": [
+      {
+        "case": "passkey-17687-0.1",
+        "task": "passkey",
+        "length": 1000000,
+        "depth": 0.1,
+        "passkey": "74100",
+        "prompt_tokens": 1000060,
+        "generated_tokens": 109,
+        "reply": "74100",
+        "passed": true,
+        "finish_reason": "stop",
+        "completed": true,
+        "client_error": null,
+        "request_seconds": 576.103635997,
+        "accepted_per_round": 2.4375
+      },
+      {
+        "case": "passkey-17687-0.5",
+        "task": "passkey",
+        "length": 1000000,
+        "depth": 0.5,
+        "passkey": "99362",
+        "prompt_tokens": 1000060,
+        "generated_tokens": 218,
+        "reply": "99362",
+        "passed": true,
+        "finish_reason": "stop",
+        "completed": true,
+        "client_error": null,
+        "request_seconds": 576.789615808,
+        "accepted_per_round": 1.8311688311688312
+      },
+      {
+        "case": "passkey-17687-0.9",
+        "task": "passkey",
+        "length": 1000000,
+        "depth": 0.9,
+        "passkey": "44101",
+        "prompt_tokens": 1000060,
+        "generated_tokens": 530,
+        "reply": "The service records you supplied contain the pass key.\n\n**Pass key: 44101**\n",
+        "passed": true,
+        "finish_reason": "stop",
+        "completed": true,
+        "client_error": null,
+        "request_seconds": 604.918223757,
+        "accepted_per_round": 1.8095238095238095
+      }
+    ]
+  },
+  "restored_previous_instance": {
+    "profile_id": "2026-11-26-flare-v0-3-2-r2-1795710172946-copy-261127_221132-copy-261128_182318",
+    "profile_name": "2026-11-28 Flare v0.4.1-r1 YaRN config"
+  }
+}
