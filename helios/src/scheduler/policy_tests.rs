@@ -5485,6 +5485,7 @@ fn deferred_prefill_requires_terminal_prefill_for_small_cuts_refresh_and_decode(
             prompt_logprobs: false,
             growable_output: false,
             preserve_message_anchor: false,
+            atomic_spans: Vec::new(),
         })
         .unwrap();
     initialize(&mut s, handle);
