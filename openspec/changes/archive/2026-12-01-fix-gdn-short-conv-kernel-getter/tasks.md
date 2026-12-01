@@ -1,0 +1,16 @@
+# Tasks
+
+- [x] 1. Bind the Triton JITFunction from `speculative_decode_short_conv_kernel()` in `/home/rjdollete/dev/hyperflare-recipes/hyperflare_recipes/components/gdn_recovery.py`.
+  Done-when: `gdn_recovery._speculative_decode_short_conv_kernel` is a `triton.runtime.JITFunction` and `gdn_recovery._prepare_convolved_inputs.fn.cache_key` computes without raising `RuntimeError`.
+  Verify: docker run --rm --network none -v /home/rjdollete/dev/hyperflare-recipes:/src:ro --entrypoint /opt/flare/.venv/bin/python "$(printf '%s:%s' local/flare-ignition 0.5.0-r2)" -c "import sys; sys.path.insert(0, '/src'); import triton; from hyperflare_recipes.components import gdn_recovery; assert isinstance(gdn_recovery._speculative_decode_short_conv_kernel, triton.runtime.JITFunction); assert isinstance(gdn_recovery._prepare_convolved_inputs.fn.cache_key, str)"
+  evidence: verify: ran | exit=0 | 4s; `_speculative_decode_short_conv_kernel` is now a `triton.runtime.JITFunction` and `_prepare_convolved_inputs.fn.cache_key` resolves cleanly in `gdn_recovery.py`.
+
+- [x] 2. Add a CPU regression test in `/home/rjdollete/dev/hyperflare-recipes/tests/components/test_gdn_functional.py` asserting `_speculative_decode_short_conv_kernel` is a `triton.runtime.JITFunction` and `_prepare_convolved_inputs.fn.cache_key` resolves cleanly.
+  Done-when: The new test passes alongside the existing `test_gdn_functional.py` cases in the `0.5.0-r2` preparation image with `/home/rjdollete/dev/hyperflare-recipes` mounted.
+  Verify: docker run --rm --network none -v /home/rjdollete/dev/hyperflare-recipes:/src:ro -v /home/rjdollete/dev/flare-local-inference/.venv/lib/python3.12/site-packages:/pytest-pkgs:ro -e CUDA_VISIBLE_DEVICES='' --entrypoint /opt/flare/.venv/bin/python "$(printf '%s:%s' local/flare-ignition 0.5.0-r2)" -c "import sys; sys.path.insert(0, '/src'); sys.path.append('/pytest-pkgs'); import pytest; raise SystemExit(pytest.main(['/src/tests/components/test_gdn_functional.py', '-q']))"
+  evidence: verify: ran | exit=0 | 7s; 12 passed in `tests/components/test_gdn_functional.py` including `test_gdn_recovery_convolved_prepare_binds_short_conv_jit_kernel`.
+
+- [x] 3. Commit the fix on `/home/rjdollete/dev/hyperflare-recipes` (`deploy`) and rebuild the `0.5.0-r2` preparation image via `/home/rjdollete/LocalApps/vllm-env/build/flare-ignition/build.sh deploy deploy 0.5.0-r2`.
+  Done-when: `hyperflare-recipes` working tree is clean on a committed revision carrying the fix and the rebuilt `0.5.0-r2` preparation image resolves `gdn_recovery._prepare_convolved_inputs.fn.cache_key` without mounting host source.
+  Verify: docker run --rm --network none --entrypoint /opt/flare/.venv/bin/python "$(printf '%s:%s' local/flare-ignition 0.5.0-r2)" -c "import triton; from hyperflare_recipes.components import gdn_recovery; assert isinstance(gdn_recovery._speculative_decode_short_conv_kernel, triton.runtime.JITFunction); assert isinstance(gdn_recovery._prepare_convolved_inputs.fn.cache_key, str)"
+  evidence: verify: ran | exit=0 | 3s; committed `4fc8d402` on `hyperflare-recipes` `deploy` (clean tree), built tags `ba2938b7-4fc8d402` and `0.5.0-r2` (config digest `86bc3f76`), and verified `gdn_recovery._prepare_convolved_inputs.fn.cache_key` inside the rebuilt image.
