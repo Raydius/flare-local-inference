@@ -62,7 +62,7 @@ base/current (tag → an upstream commit)
   upstream tag `v0.5.0`. Each base move keeps the refs it replaced as
   `backup/pre-rebase-<date>-*` tags. README's patch tables give each patch's verdict on this
   base, and [docs/TODO.md](docs/TODO.md) lists the checks a move did not run. The recipes
-  fork's `base/current` is `72498d4a`.
+  fork's `base/current` is `b0022165`.
 - **Moving to a newer upstream:** follow [Moving to a newer upstream](#moving-to-a-newer-upstream).
 
 ### The recipes fork

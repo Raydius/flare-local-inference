@@ -33,15 +33,18 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       span validation paths. Remove when the harnesses run on the replayed tip.
 
 - [ ] Run `tests/frontend/prepare_templates.py` with a Hugging Face identity that can read
-      `meta-models/Muse-Spark-Open-816B-A42B-NVFP4`; it returns 403 here, so the six
-      `helios` tests that render prepared templates (`frontend::jinja`, `frontend::templates`
-      and one decode test) did not run on the new base. Remove when
-      `FLARE_TEST_TEMPLATE_DIR` resolves for them and they pass.
+      `meta-models/Muse-Spark-Open-816B-A42B-NVFP4`; unauthenticated requests return 401
+      Unauthorized here, so the Muse Spark template cases cannot run on upstream or on the
+      fork. Remove when `FLARE_TEST_TEMPLATE_DIR` resolves for Muse Spark and those tests
+      pass.
 
-- [ ] Rerun FlashInfer's kernel-family GPU tests on the pinned `cfc2c0d7` and apply
-      `flashinfer-gdn-head-ratio.patch` to it at the next image build. On `d0301ec6` the
-      family tests failed 13 of 1,250 cases, the same 13 as on `675984cd`, and the patched
-      GDN operators passed on an RTX 5060 Ti. Remove when both run on the locked revision.
+- [ ] Rerun FlashInfer's kernel-family GPU tests and the patched Gated DeltaNet operator
+      GPU tests on the pinned `15153084` (upstream `e34540cc` plus the fork's eviction
+      commit). `flashinfer-gdn-head-ratio.patch` applied cleanly forward on all eight files
+      during the `ba103576-28522786` image build, and on the earlier `d0301ec6` pin the
+      family tests failed 13 of 1,250 cases (the same 13 as on `675984cd`) while the
+      patched GDN operators passed on an RTX 5060 Ti. Remove when both GPU suites run on
+      the locked revision.
 
 - [ ] Scope or justify the five b12x compile factories upstream added without a
       preparation-scope memo: `compile_selected_gather`, `compile_swiglu_down`,
@@ -88,11 +91,12 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       The build of the tree stamped `0.4.1-r1` reused BuildKit's cached Cargo output and finished
       in about one minute, so it does not bound a build without that cache.
 
-- [ ] Run the GPU tests on upstream `9375d679`. The fork's suites ran on that base in
-      CPU-only containers: `pytest tests -q` skips 446 tests and the six `cargo test` commands
-      ignore 8. Of the tests that need `FLARE_RUN_CUDA_TESTS=1`, assigned devices, a checkpoint or
-      a running service, only the recipes fork's `qwen38` and dense Qwen fused-rotation tests have
-      run on this base, on an RTX 5060 Ti; the tensor-parallel cases need two GPUs.
+- [ ] Run the GPU tests on upstream `e85019b9`. The fork's step 9 suites ran on that base in
+      CPU-only containers: `pytest tests -q` skipped 458 tests, the six `cargo test` commands
+      ignored 91 tests (and `selene-manager`'s `rank_processes` integration test failed 3
+      cases with `spawn rank_node: No such file or directory` on both upstream `e85019b9` and
+      the fork), and only the 23 carried FlashInfer `test_first_use_compile.py` cases ran on
+      an RTX 5060 Ti on this base; the tensor-parallel cases need two GPUs.
 
 - [ ] Report FlashInfer's 13 failing tests for the kernel families `qwen38` prepares. On the pin
       `Raydius/flashinfer@d0301ec6` and on `675984cd`, run on an RTX 5060 Ti: nine
@@ -105,21 +109,14 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       them, or a pin passes them.
 
 - [ ] Load the published core `raydollete/Qwen3.8-Flash-Next-HyperFlare-A16-Abliterated-1M`,
-      exported with `v0.3.2-r2`, on the `v0.4.1-r1` serving image and serve a request. Every
+      exported with `v0.3.2-r2`, on the `v0.5.0-r1` serving image and serve a request. Every
       engine version must load cores of earlier versions; this pair has not been run.
 
-- [ ] Move the DaisyRose-27B DSpark profile to this base. On `v0.4.1-r1` it needs a checkpoint
-      directory whose `config.json` carries the DaisyRose model card's YaRN block in place of the
-      retired `daisyrose-27b-yarn4` alias, and `--speculative-method dspark` as an export flag in
-      place of the removed configuration key; the console sends the flag to images of this base. The
-      profile stays on the image that exported it, and no dense YaRN or DSpark core has been exported
-      on this base.
-
-- [ ] Fetch the Muse Spark chat template for the frontend tests.
-      `tests/frontend/prepare_templates.py --recipe muse_spark` fails because the model repository
-      is gated, so every test that needs that template fails in each run, on unpatched upstream and
-      on the fork alike. Remove this entry when the suites run with a token that can read the
-      repository.
+- [ ] Move the DaisyRose-27B DSpark profile to `v0.5.0-r1`. It needs a checkpoint directory
+      whose `config.json` carries the DaisyRose model card's YaRN block in place of the
+      retired `daisyrose-27b-yarn4` alias, and `--speculative-method dspark` as an export
+      flag in place of the removed configuration key. The profile stays on the image that
+      exported it, and no dense YaRN or DSpark core has been exported on this base.
 
 - [ ] Make `a_freed_window_credit_is_granted_without_waiting_for_the_clock` in the Selene manager
       tests independent of timing. It failed in one run of `cargo test --manifest-path
