@@ -7334,6 +7334,7 @@ fn first_output_wait_pricing_is_inert_for_throughput_zero_decoders_and_score_onl
             prompt_logprobs: true,
             growable_output: false,
             preserve_message_anchor: false,
+            atomic_spans: Vec::new(),
         })
         .unwrap();
     initialize(&mut scored, score_only);
@@ -7412,6 +7413,7 @@ fn forced_anchor_cut_preserves_first_output_wait_clock_without_exempting_service
             prompt_logprobs: false,
             growable_output: false,
             preserve_message_anchor: false,
+            atomic_spans: Vec::new(),
         })
         .unwrap();
     let arrival_ns = s.now_ns;
@@ -7458,6 +7460,7 @@ fn forced_anchor_cut_preserves_first_output_wait_clock_without_exempting_service
             prompt_logprobs: false,
             growable_output: false,
             preserve_message_anchor: false,
+            atomic_spans: Vec::new(),
         })
         .unwrap();
     let long_arrival = s.now_ns;
@@ -7641,6 +7644,7 @@ fn anchor_wait_preservation_at_bucket_capacity_and_reset_on_message_cut() {
             prompt_logprobs: false,
             growable_output: false,
             preserve_message_anchor: false,
+            atomic_spans: Vec::new(),
         })
         .unwrap();
     let arrival_a = s.now_ns;
@@ -7674,6 +7678,7 @@ fn anchor_wait_preservation_at_bucket_capacity_and_reset_on_message_cut() {
             prompt_logprobs: false,
             growable_output: false,
             preserve_message_anchor: false,
+            atomic_spans: Vec::new(),
         })
         .unwrap();
     let arrival_m = s.now_ns;
@@ -7749,6 +7754,7 @@ fn terminal_prefill_clearing_deferred_state_at_interior_anchor_preserves_wait() 
             prompt_logprobs: false,
             growable_output: false,
             preserve_message_anchor: false,
+            atomic_spans: Vec::new(),
         })
         .unwrap();
     initialize(&mut s, handle);
@@ -9221,6 +9227,7 @@ fn first_output_wait_preserved_across_age_priced_non_terminal_prefill_chunks() {
             prompt_logprobs: false,
             growable_output: false,
             preserve_message_anchor: false,
+            atomic_spans: Vec::new(),
         })
         .unwrap();
     let msg_arrival = plain.now_ns;
@@ -9337,6 +9344,7 @@ fn deferred_terminal_prefill_at_checkpoint_cut_credits_reconciled_segment_wait()
             prompt_logprobs: false,
             growable_output: false,
             preserve_message_anchor: false,
+            atomic_spans: Vec::new(),
         })
         .unwrap();
     let arrival = s.now_ns;
@@ -9440,6 +9448,7 @@ fn deferred_terminal_prefill_at_checkpoint_cut_credits_reconciled_segment_wait()
             prompt_logprobs: false,
             growable_output: false,
             preserve_message_anchor: false,
+            atomic_spans: Vec::new(),
         })
         .unwrap();
     initialize(&mut s, multi);
@@ -9489,6 +9498,7 @@ fn deferred_terminal_prefill_at_checkpoint_cut_credits_reconciled_segment_wait()
             prompt_logprobs: false,
             growable_output: false,
             preserve_message_anchor: false,
+            atomic_spans: Vec::new(),
         })
         .unwrap();
     initialize(&mut s, fresh_cut);
