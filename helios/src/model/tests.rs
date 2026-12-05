@@ -69,6 +69,43 @@ fn a_readmitted_request_keeps_its_generated_tokens_in_the_last_block() {
 }
 
 #[test]
+fn a_readmitted_block_marked_request_validates_against_its_original_prompt() {
+    let mut config = config();
+    config.contract.frontend.block_end_marker = vec![7, 8];
+    // A five-token prompt generated three tokens before it was parked. Readmission validates the
+    // history against the original prompt length, and the last block reaches into the generated
+    // tokens.
+    let history = vec![1, 7, 8, 2, 3, 4, 5, 6];
+    let spans = continued_block_spans(
+        &history,
+        &config.contract.frontend.block_end_marker,
+        config.limits.prefill_chunk_size,
+    )
+    .unwrap();
+    let data = PromptData {
+        positions: (0..8).map(|p| [p as i64; 3]).collect(),
+        vision_token_indices: vec![],
+        spans,
+    };
+    validate_continuation_prompt_data(&config, &history, &data, 5).unwrap();
+    let admission = Admission {
+        handle: crate::scheduler::RequestHandle {
+            slot: 0,
+            generation: 1,
+        },
+        sampling: SamplingParameters::default(),
+        core_parameters: Default::default(),
+        max_new_tokens: 4,
+        prompt: history,
+        data,
+        grammar: AdmissionGrammar::Disabled,
+        ignore_eos: false,
+        prompt_logprobs: false,
+    };
+    admission.validate_continuation(&config, 5).unwrap();
+}
+
+#[test]
 fn prompt_spans_follow_the_declared_block_end_marker() {
     let mut config = config();
     config.contract.frontend.block_end_marker = vec![7, 8];
