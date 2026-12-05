@@ -23,10 +23,20 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       new base and the fixed-7 A/B of `qualify/results/dflash2-history-drafts/` reproduces.
 
 - [ ] Export and serve the operator's Qwen profile, Muse Glimmer and Elephant-1 on
-      `v0.5.0-r1`. The 2026-11-30 base move ran no export at the operator's instruction, so
-      step 11's served checks are outstanding and the console profiles keep serving the
-      packages prepared on `v0.4.1-r1`. Remove when all three export and pass their served
-      checks on the new kernels and capacities.
+      `v0.6.1-r1` (preparation image `local/flare-ignition:0.6.1-r1`). The base move to
+      `f46a99220` ran no export: the operator runs the exports and served checks of FORK.md
+      step 11, and until then the console profiles serve packages prepared on earlier
+      releases. Remove when all three export and pass their served checks.
+
+- [ ] Run the recipes fork's `tests/frontend/test_muse_glimmer.py::test_native_muse_glimmer_chat_matches_checkpoint`.
+      It builds `helios/Cargo.toml` from the recipes repository's root, which holds no Helios,
+      as upstream's native frontend tests there do (`test_muse_spark.py` fails the same way on
+      upstream recipes `a4f44d5e`). Remove when those tests locate the core's Helios crate and
+      the Glimmer case passes against the checkpoint.
+
+- [ ] Readmit a request to a served Elephant-1 core after preemption, a thinking-budget park or
+      a grammar transition, with a prompt that holds the block-end marker. Unit tests cover
+      the continuation validation and the block-end anchor; no served readmission has run.
 
 - [ ] Run the Kani sequential proofs, `cargo kani --manifest-path helios/Cargo.toml --lib`.
       `cargo-kani` is not installed on this host, and the move changed completion-vector and
@@ -38,13 +48,12 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       fork. Remove when `FLARE_TEST_TEMPLATE_DIR` resolves for Muse Spark and those tests
       pass.
 
-- [ ] Rerun FlashInfer's kernel-family GPU tests and the patched Gated DeltaNet operator
-      GPU tests on the pinned `15153084` (upstream `e34540cc` plus the fork's eviction
-      commit). `flashinfer-gdn-head-ratio.patch` applied cleanly forward on all eight files
-      during the `ba103576-28522786` image build, and on the earlier `d0301ec6` pin the
-      family tests failed 13 of 1,250 cases (the same 13 as on `675984cd`) while the
-      patched GDN operators passed on an RTX 5060 Ti. Remove when both GPU suites run on
-      the locked revision.
+- [ ] Run FlashInfer's kernel-family GPU tests and the Gated DeltaNet operator GPU tests on
+      the locked upstream revision `3c5c7b14`. Upstream #215 (`adb09a827`) accepts two value
+      heads per key head, which Elephant-1 needs, and no GPU test has run on that revision at
+      Elephant-1's geometry. On the earlier `d0301ec6` the family tests failed 13 of 1,250
+      cases (the same 13 as on `675984cd`). Remove when both GPU suites run on the locked
+      revision.
 
 - [ ] Scope or justify the five b12x compile factories upstream added without a
       preparation-scope memo: `compile_selected_gather`, `compile_swiglu_down`,
@@ -91,12 +100,11 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       The build of the tree stamped `0.4.1-r1` reused BuildKit's cached Cargo output and finished
       in about one minute, so it does not bound a build without that cache.
 
-- [ ] Run the GPU tests on upstream `e85019b9`. The fork's step 9 suites ran on that base in
-      CPU-only containers: `pytest tests -q` skipped 458 tests, the six `cargo test` commands
-      ignored 91 tests (and `selene-manager`'s `rank_processes` integration test failed 3
-      cases with `spawn rank_node: No such file or directory` on both upstream `e85019b9` and
-      the fork), and only the 23 carried FlashInfer `test_first_use_compile.py` cases ran on
-      an RTX 5060 Ti on this base; the tensor-parallel cases need two GPUs.
+- [ ] Run the GPU tests on upstream `f46a99220`. The fork's step 9 suites ran on that base in
+      CPU-only containers: core `pytest tests -q` skipped 484 tests and the recipes fork's
+      3,817, `selene-manager`'s `rank_processes` integration test failed 3 cases on both
+      upstream `f46a99220` and the fork, and no GPU test ran on this base; the
+      tensor-parallel cases need two GPUs.
 
 - [ ] Report FlashInfer's 13 failing tests for the kernel families `qwen38` prepares. On the pin
       `Raydius/flashinfer@d0301ec6` and on `675984cd`, run on an RTX 5060 Ti: nine
@@ -109,10 +117,10 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       them, or a pin passes them.
 
 - [ ] Load the published core `raydollete/Qwen3.8-Flash-Next-HyperFlare-A16-Abliterated-1M`,
-      exported with `v0.3.2-r2`, on the `v0.5.0-r1` serving image and serve a request. Every
+      exported with `v0.3.2-r2`, on the `v0.6.1-r1` serving image and serve a request. Every
       engine version must load cores of earlier versions; this pair has not been run.
 
-- [ ] Move the DaisyRose-27B DSpark profile to `v0.5.0-r1`. It needs a checkpoint directory
+- [ ] Move the DaisyRose-27B DSpark profile to `v0.6.1-r1`. It needs a checkpoint directory
       whose `config.json` carries the DaisyRose model card's YaRN block in place of the
       retired `daisyrose-27b-yarn4` alias, and `--speculative-method dspark` as an export
       flag in place of the removed configuration key. The profile stays on the image that
