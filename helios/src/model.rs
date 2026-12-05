@@ -480,6 +480,8 @@ pub fn validate_continuation_prompt_data(
     initial_prompt_tokens: usize,
 ) -> Result<()> {
     let positions = config.contract.frontend.position_dimensions;
+    // Image spans lie in the original prompt. Block-end marker spans follow the whole history, so
+    // a readmitted request's last block holds its generated tokens.
     let marker = &config.contract.frontend.block_end_marker;
     if (initial_prompt_tokens == 0 && !tokens.is_empty())
         || initial_prompt_tokens > tokens.len()
