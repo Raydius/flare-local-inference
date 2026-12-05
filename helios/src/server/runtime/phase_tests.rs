@@ -2584,6 +2584,7 @@ fn evict_with_prompt(worker: &mut Worker<'_>, prompt: Vec<u32>) {
             grammar_constrained: false,
             prompt_logprobs: false,
             growable_output: true,
+            atomic_spans: Vec::new(),
         })
         .unwrap();
     worker.scheduler.cancel(handle).unwrap();
@@ -10801,6 +10802,7 @@ fn vlm_feature_token_survives_preemption_and_thinking_budget_readmission() {
                     conditioning: vec![],
                     grammar_constrained: false,
                     prompt_logprobs: false,
+                    atomic_spans: Vec::new(),
                 })
                 .unwrap();
             worker.scheduler.cancel(pressure).unwrap();
