@@ -592,9 +592,13 @@ fn prepare_inference_inner(
     } else {
         None
     };
+    // A prompt split by the block-end marker keeps its block end as the conversation anchor
+    // without budgeting the split: the only eligible interior boundary is that block end, and
+    // later prompts that share the first block resume from it.
     let preserve_message_anchor = output
         .as_ref()
-        .is_some_and(|o| o.content.start == crate::output::tagged::OutputStart::Reasoning);
+        .is_some_and(|o| o.content.start == crate::output::tagged::OutputStart::Reasoning)
+        || (!config.contract.frontend.block_end_marker.is_empty() && data.spans.len() > 1);
     let sampling_clamps = if no_output {
         SamplingClamps::default()
     } else {
