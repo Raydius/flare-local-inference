@@ -23,15 +23,15 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       new base and the fixed-7 A/B of `qualify/results/dflash2-history-drafts/` reproduces.
 
 - [ ] Export and serve the operator's Qwen profile, Muse Glimmer and Elephant-1 on
-      `v0.6.1-r1` (preparation image `local/flare-ignition:0.6.1-r1`). The base move to
-      `f46a99220` ran no export: the operator runs the exports and served checks of FORK.md
+      `v0.6.2-r1` (preparation image `local/flare-ignition:0.6.2-r1`). The base move to
+      `de91bf16a` ran no export: the operator runs the exports and served checks of FORK.md
       step 11, and until then the console profiles serve packages prepared on earlier
       releases. Remove when all three export and pass their served checks.
 
 - [ ] Run the recipes fork's `tests/frontend/test_muse_glimmer.py::test_native_muse_glimmer_chat_matches_checkpoint`.
       It builds `helios/Cargo.toml` from the recipes repository's root, which holds no Helios,
       as upstream's native frontend tests there do (`test_muse_spark.py` fails the same way on
-      upstream recipes `a4f44d5e`). Remove when those tests locate the core's Helios crate and
+      upstream recipes `6c89721e`). Remove when those tests locate the core's Helios crate and
       the Glimmer case passes against the checkpoint.
 
 - [ ] Readmit a request to a served Elephant-1 core after preemption, a thinking-budget park or
@@ -49,7 +49,7 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       pass.
 
 - [ ] Run FlashInfer's kernel-family GPU tests and the Gated DeltaNet operator GPU tests on
-      the locked upstream revision `3c5c7b14`. Upstream #215 (`adb09a827`) accepts two value
+      the locked upstream revision `d28de1fe`. Upstream #215 (`adb09a827`) accepts two value
       heads per key head, which Elephant-1 needs, and no GPU test has run on that revision at
       Elephant-1's geometry. On the earlier `d0301ec6` the family tests failed 13 of 1,250
       cases (the same 13 as on `675984cd`). Remove when both GPU suites run on the locked
@@ -100,10 +100,10 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       The build of the tree stamped `0.4.1-r1` reused BuildKit's cached Cargo output and finished
       in about one minute, so it does not bound a build without that cache.
 
-- [ ] Run the GPU tests on upstream `f46a99220`. The fork's step 9 suites ran on that base in
+- [ ] Run the GPU tests on upstream `de91bf16a`. The fork's step 9 suites ran on that base in
       CPU-only containers: core `pytest tests -q` skipped 484 tests and the recipes fork's
-      3,817, `selene-manager`'s `rank_processes` integration test failed 3 cases on both
-      upstream `f46a99220` and the fork, and no GPU test ran on this base; the
+      3,850, `selene-manager`'s `rank_processes` integration test failed 3 cases on both
+      upstream `de91bf16a` and the fork, and no GPU test ran on this base; the
       tensor-parallel cases need two GPUs.
 
 - [ ] Report FlashInfer's 13 failing tests for the kernel families `qwen38` prepares. On the pin
@@ -117,14 +117,21 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       them, or a pin passes them.
 
 - [ ] Load the published core `raydollete/Qwen3.8-Flash-Next-HyperFlare-A16-Abliterated-1M`,
-      exported with `v0.3.2-r2`, on the `v0.6.1-r1` serving image and serve a request. Every
+      exported with `v0.3.2-r2`, on the `v0.6.2-r1` serving image and serve a request. Every
       engine version must load cores of earlier versions; this pair has not been run.
 
-- [ ] Move the DaisyRose-27B DSpark profile to `v0.6.1-r1`. It needs a checkpoint directory
+- [ ] Move the DaisyRose-27B DSpark profile to `v0.6.2-r1`. It needs a checkpoint directory
       whose `config.json` carries the DaisyRose model card's YaRN block in place of the
       retired `daisyrose-27b-yarn4` alias, and `--speculative-method dspark` as an export
       flag in place of the removed configuration key. The profile stays on the image that
       exported it, and no dense YaRN or DSpark core has been exported on this base.
+
+- [ ] Make `hub::tests::warm_download_repairs_corrupt_entry_from_signed_source` in the `flare`
+      crate independent of timing. It failed once in a full `cargo test --manifest-path
+      flare/Cargo.toml` run on `21a18ffb2` with "file identity request failed: connection
+      failed" from its local test server, and passed in the next five runs alone in the same
+      image; it passed in the full run on `de91bf16a`. Remove when it passes repeated full-crate
+      runs.
 
 - [ ] Make `a_freed_window_credit_is_granted_without_waiting_for_the_clock` in the Selene manager
       tests independent of timing. It failed in one run of `cargo test --manifest-path
