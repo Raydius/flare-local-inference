@@ -455,6 +455,9 @@ pub fn validate_continuation_prompt_data(
     initial_prompt_tokens: usize,
 ) -> Result<()> {
     let positions = config.contract.frontend.position_dimensions;
+    // Image spans lie in the original prompt. Block-end marker spans follow the whole history, so
+    // a readmitted request's last block holds its generated tokens.
+    let marker = &config.contract.frontend.block_end_marker;
     if (initial_prompt_tokens == 0 && !tokens.is_empty())
         || initial_prompt_tokens > tokens.len()
         || (positions == 0 && !data.positions.is_empty())
@@ -477,7 +480,7 @@ pub fn validate_continuation_prompt_data(
         || data.spans.windows(2).any(|p| p[0].end > p[1].start)
         || data.spans.iter().any(|s| {
             s.start >= s.end
-                || s.end > initial_prompt_tokens
+                || (marker.is_empty() && s.end > initial_prompt_tokens)
                 || s.len() > config.limits.prefill_chunk_size
         })
         || tokens[initial_prompt_tokens..]
@@ -486,7 +489,6 @@ pub fn validate_continuation_prompt_data(
     {
         return Err("prompt arrays violate prepared geometry".into());
     }
-    let marker = &config.contract.frontend.block_end_marker;
     if !marker.is_empty() && data.spans != block_spans(tokens, marker)? {
         return Err("prompt spans do not match the declared block-end marker".into());
     }
