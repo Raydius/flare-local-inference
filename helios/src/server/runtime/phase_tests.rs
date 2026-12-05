@@ -9600,6 +9600,53 @@ fn prepare_inference_sets_preserve_message_anchor_and_preserves_across_readmissi
 }
 
 #[test]
+fn a_prompt_split_by_the_block_end_marker_keeps_its_block_end_anchor() {
+    use crate::server::protocol::{Protocol, decode};
+    use serde_json::json;
+
+    let prepare = |fixture: &Fixture| {
+        let body = json!({
+            "model": "qwen-worker-phases",
+            "messages": [{"role": "user", "content": "abcd"}],
+            "add_generation_prompt": true,
+            "max_tokens": 1
+        });
+        let decoded = decode(Protocol::Chat, body, false).unwrap();
+        let compiler = crate::grammar::GrammarCompiler::new(
+            fixture.frontend.tokenizer(),
+            fixture.config.contract.vocabulary,
+            &fixture.config.eos_token_ids,
+            &[],
+        )
+        .unwrap();
+        crate::server::request::prepare_inference(
+            &fixture.frontend,
+            None,
+            &compiler,
+            &fixture.config,
+            &decoded.request,
+            0,
+            false,
+        )
+        .unwrap()
+    };
+
+    let mut fixture = Fixture::new();
+    let plain = prepare(&fixture);
+    assert!(!plain.prompt.preserve_message_anchor);
+    // The shortest prompt prefix that occurs once is a marker ending the first of two blocks.
+    let tokens = &plain.prompt.tokens;
+    let marker = (1..tokens.len())
+        .map(|length| tokens[..length].to_vec())
+        .find(|prefix| tokens.windows(prefix.len()).filter(|window| window == prefix).count() == 1)
+        .expect("a proper prompt prefix occurs once");
+    fixture.config.contract.frontend.block_end_marker = marker;
+    let marked = prepare(&fixture);
+    assert_eq!(marked.prompt.data.spans.len(), 2);
+    assert!(marked.prompt.preserve_message_anchor);
+}
+
+#[test]
 fn forced_reasoning_close_readmission_anchors_first_output_wait_with_and_without_prior_publication() {
     // Case 1: With a prior graph publication, host-published close tokens advance
     // `first_output_wait_ns` on readmission to at least the later host publication time.
