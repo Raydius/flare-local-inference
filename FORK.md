@@ -58,11 +58,11 @@ base/current (tag → an upstream commit)
 
 - **`main`** — pristine mirror of `upstream/main`; only ever fast-forwarded
   (`scripts/fork/sync.sh`, `NO_PUSH=1` to skip pushing it to `origin`).
-- **`base/current`** — the upstream commit the stack sits on: `f46a99220`, upstream tag
-  `v0.6.1`. Each base move keeps the refs it replaced as
+- **`base/current`** — the upstream commit the stack sits on: `de91bf16a`, two commits past
+  upstream tag `v0.6.2`. Each base move keeps the refs it replaced as
   `backup/pre-rebase-<date>-*` tags. README's patch tables give each patch's verdict on this
   base, and [docs/TODO.md](docs/TODO.md) lists the checks a move did not run. The recipes
-  fork's `base/current` is `a4f44d5e`.
+  fork's `base/current` is `6c89721e`.
 - **Moving to a newer upstream:** follow [Moving to a newer upstream](#moving-to-a-newer-upstream).
 
 ### The recipes fork
