@@ -2276,7 +2276,7 @@ impl<'a> Worker<'a> {
                 let (first, end) = (range.start, range.end);
                 let payload = completion.prompt_logprobs.as_ref().ok_or("scored prefill lacks results")?;
                 let values = (first..end).map(|position| {
-                    if position == 0 || prompt.data.is_image_position(position) {
+                    if position == 0 || crate::model::is_image_input(&self.config, &prompt.data, position) {
                         return Ok(None);
                     }
                     let value = payload.get(position - lane.start_position as usize - 1)
