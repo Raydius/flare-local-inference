@@ -672,9 +672,10 @@ fn prepare_inference_inner(
         && previous_prefix
             .zip(prefix.as_ref())
             .is_some_and(|(prev, next)| prev.trailing_message_mutated(next, min_prev_boundaries));
-    // A prompt split by the block-end marker keeps its block end as the conversation anchor
-    // without budgeting the split: the only eligible interior boundary is that block end, and
-    // later prompts that share the first block resume from it.
+    // A prompt split by the block-end marker keeps its block end as the conversation anchor: the
+    // only eligible interior boundary is that block end, and later prompts that share the first
+    // block resume from it. Under a nonzero checkpoint_extra_work_fraction the split is then kept
+    // without budgeting it; a fraction of zero still budgets every interior split.
     let block_split_anchor =
         !config.contract.frontend.block_end_marker.is_empty() && data.spans.len() > 1;
     let starts_reasoning = output
