@@ -69,6 +69,21 @@ fn a_readmitted_request_keeps_its_generated_tokens_in_the_last_block() {
 }
 
 #[test]
+fn block_end_marker_spans_are_scored_text_not_image_input() {
+    let mut config = config();
+    let data = PromptData {
+        positions: (0..5).map(|p| [p as i64; 3]).collect(),
+        vision_token_indices: vec![],
+        spans: vec![0..3, 3..5],
+    };
+    // Without a marker the spans are image spans and their positions carry no prompt target.
+    assert!(is_image_input(&config, &data, 1));
+    // With a marker they are the two text blocks of the trained mask, and every token is scored.
+    config.contract.frontend.block_end_marker = vec![7, 8];
+    assert!((0..5).all(|position| !is_image_input(&config, &data, position)));
+}
+
+#[test]
 fn a_readmitted_block_marked_request_validates_against_its_original_prompt() {
     let mut config = config();
     config.contract.frontend.block_end_marker = vec![7, 8];
