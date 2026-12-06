@@ -431,9 +431,10 @@ pub(super) fn prepare_validated_inference(
                 .cloned()
         })
         .flatten();
-    // A prompt split by the block-end marker keeps its block end as the conversation anchor
-    // without budgeting the split: the only eligible interior boundary is that block end, and
-    // later prompts that share the first block resume from it.
+    // A prompt split by the block-end marker keeps its block end as the conversation anchor: the
+    // only eligible interior boundary is that block end, and later prompts that share the first
+    // block resume from it. Under a nonzero checkpoint_extra_work_fraction the split is then kept
+    // without budgeting it; a fraction of zero still budgets every interior split.
     let preserve_message_anchor = output
         .as_ref()
         .is_some_and(|o| o.content.start == crate::output::tagged::OutputStart::Reasoning)
