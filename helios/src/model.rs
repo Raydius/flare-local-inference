@@ -320,6 +320,17 @@ pub fn continued_block_spans(
     Ok(spans)
 }
 
+/// Whether a prompt position holds image input under `config`'s contract, so it has no prompt
+/// target. A contract that declares a block-end marker has no image spans: its spans are the
+/// bidirectional text blocks of the trained mask, and every token in them is scored.
+pub fn is_image_input(config: &ModelConfig, data: &PromptData, position: usize) -> bool {
+    if config.contract.frontend.block_end_marker.is_empty() {
+        data.is_image_position(position)
+    } else {
+        data.vision_token_indices.get(position).is_some_and(|index| *index >= 0)
+    }
+}
+
 impl PromptData {
     pub fn is_image_position(&self, position: usize) -> bool {
         self.vision_token_indices.get(position).is_some_and(|index| *index >= 0)

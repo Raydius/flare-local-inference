@@ -683,7 +683,7 @@ impl Inputs {
                     PromptTargetToken => {
                         for position in lane.start_position as usize + 1..=lane.start_position as usize + lane.tokens {
                             let token = admission.prompt.get(position).copied();
-                            let image = admission.data.is_image_position(position);
+                            let image = crate::model::is_image_input(frame.config, &admission.data, position);
                             values.push(token.filter(|t| !image && (*t as usize) < frame.config.contract.vocabulary)
                                 .map_or(-1, |t| t as i64));
                         }
