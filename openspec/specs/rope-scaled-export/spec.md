@@ -19,7 +19,7 @@ A Qwen3.8 Flash Next preparation whose checkpoint configuration declares YaRN SH
 
 #### Scenario: The factor is applied once
 - **WHEN** the fork's recipes are searched for a multiplication of a target model's rotary tables by `0.1 ln(factor) + 1` outside the Transformers reference call
-- **THEN** none is found; a draft model whose own configuration declares YaRN, such as the DSpark draft (factor 32 over 8,192 positions), keeps its configured attention gain
+- **THEN** none is found
 
 ### Requirement: The plan report carries the checkpoint's rope scaling
 An export whose checkpoint directory's `config.json` declares YaRN `rope_parameters` SHALL record the checkpoint's context and rope parameters in its plan report, and an export from the same directory SHALL prepare a core with the same context length. No export flag and no alias SHALL select rope scaling. An export given `--draft-model` SHALL record that a local draft folder was supplied.
@@ -35,14 +35,3 @@ An export whose checkpoint directory's `config.json` declares YaRN `rope_paramet
 #### Scenario: Unscaled export is unchanged
 - **WHEN** a checkpoint is exported without rope scaling
 - **THEN** its plan report names no rope parameters
-
-### Requirement: The dense Qwen3.8 recipe takes rope scaling from the checkpoint configuration
-The `qwen38_dense` recipe SHALL select YaRN scaling only from the checkpoint directory's `text_config.rope_parameters`, validate it with the same rules the `qwen38` recipe applies, and build its target rotary tables from the Transformers reference including the attention factor; the DSpark draft's rotary SHALL follow the draft's own configuration and take none of the target's scaling.
-
-#### Scenario: A DaisyRose YaRN directory
-- **WHEN** a `RadixArk/DaisyRose-27B-NVFP4` checkpoint directory whose `config.json` carries the factor-4 YaRN block is resolved by the `qwen38_dense` recipe
-- **THEN** the resolved checkpoint's context is 1,048,576 and the target tables equal the Transformers reference at sampled positions through 1,048,575
-
-#### Scenario: An unimplemented rope type
-- **WHEN** the configuration declares `rope_type: "longrope"`
-- **THEN** resolution fails with a usage error naming `rope_type`
