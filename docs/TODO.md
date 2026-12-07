@@ -120,12 +120,6 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       exported with `v0.3.2-r2`, on the `v0.6.2-r1` serving image and serve a request. Every
       engine version must load cores of earlier versions; this pair has not been run.
 
-- [ ] Move the DaisyRose-27B DSpark profile to `v0.6.2-r1`. It needs a checkpoint directory
-      whose `config.json` carries the DaisyRose model card's YaRN block in place of the
-      retired `daisyrose-27b-yarn4` alias, and `--speculative-method dspark` as an export
-      flag in place of the removed configuration key. The profile stays on the image that
-      exported it, and no dense YaRN or DSpark core has been exported on this base.
-
 - [ ] Make `hub::tests::warm_download_repairs_corrupt_entry_from_signed_source` in the `flare`
       crate independent of timing. It failed once in a full `cargo test --manifest-path
       flare/Cargo.toml` run on `21a18ffb2` with "file identity request failed: connection
