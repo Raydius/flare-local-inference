@@ -1,0 +1,11 @@
+deltas 0
+standard d48f5e3c1f31d7079ce8d8356ecb35a16f46ec7b
+8af88eaf91d5e10e0c68c8c7c5db34b6553e6e69 README.md
+1469697efca569be993d7adf969790ca62b41a22 docs/TODO.md
+56f7b481e2510cc8694d146a432278df665879b7 docs/mtp-design.md
+808b1e81923edd91f437172191d0d4a402e488b7 openspec/changes/drop-qwen38-dense-patches/.openspec.yaml
+562eeb1d080978dc560ffb568f41035eef75fb60 openspec/changes/drop-qwen38-dense-patches/design.md
+a4d185c1f9ffab01628b01c11fe8a4c4bba59bfb openspec/changes/drop-qwen38-dense-patches/proposal.md
+27942774aafd4e0051bb158edef93efda4fb1f0c openspec/changes/drop-qwen38-dense-patches/specs/qwen38-dense-dspark/spec.md
+97d8f5ee83c923399c0e2e8028b6838b4f1a3e0b openspec/changes/drop-qwen38-dense-patches/specs/rope-scaled-export/spec.md
+51d7637e173f2bfd20c841cdc7f0a813b5a2e33e openspec/changes/drop-qwen38-dense-patches/tasks.md
