@@ -16,6 +16,7 @@ mod mimo;
 mod glm;
 mod area_budget;
 mod moonvit;
+mod windowed_patch;
 mod orientation;
 mod conditioned;
 mod padded_grid;
@@ -254,6 +255,13 @@ pub struct ProcessedImages {
     pub interpolation_indices: Vec<[i64; 4]>,
     pub interpolation_weights: Vec<[f32; 4]>,
     pub cu_seqlens: Vec<i32>,
+    /// Window-attention segment boundaries in packed patch order; empty for profiles whose
+    /// encoder has no windowed layers (only `WindowedPatch` fills it).
+    pub cu_window_seqlens: Vec<i32>,
+    /// Transformers' `reverse_indices = argsort(window_index)`: `reverse_index[r]` is the
+    /// packed (window-order) position of raster patch `r`, so gathering packed rows by it
+    /// restores raster order. Empty for profiles packed in raster order already.
+    pub reverse_index: Vec<i64>,
 }
 
 impl ProcessedImages {
@@ -318,6 +326,7 @@ pub enum ImageSettings {
     PaddedGrid {},
     AreaBudget(AreaBudgetImageSettings),
     MaxSidePatchMerge(MaxSidePatchMergeImageSettings),
+    WindowedPatch(WindowedPatchImageSettings),
 }
 
 /// The text that stands for an image in a RADIO prompt.
@@ -346,6 +355,7 @@ impl ImageSettings {
             Self::PaddedGrid {} => ImagePreparationKind::PaddedGrid,
             Self::AreaBudget(_) => ImagePreparationKind::AreaBudget,
             Self::MaxSidePatchMerge(_) => ImagePreparationKind::MaxSidePatchMerge,
+            Self::WindowedPatch(_) => ImagePreparationKind::WindowedPatch,
         }
     }
 }
@@ -411,6 +421,22 @@ pub struct MaxSidePatchMergeImageSettings {
     pub image_end_token: String,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ImageEnvelopeTokens {
+    pub start_token: String,
+    pub end_token: String,
+}
+
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WindowedPatchImageSettings {
+    pub max_image_tokens: usize,
+    pub image_mean: [f32; 3],
+    pub image_std: [f32; 3],
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub envelope: Option<ImageEnvelopeTokens>,
+}
 #[derive(Clone)]
 enum Profile {
     Qwen(qwen::QwenProcessor),
@@ -425,6 +451,7 @@ enum Profile {
     PaddedGrid,
     AreaBudget(area_budget::Processor),
     MaxSidePatchMerge(max_side_patch_merge::Processor),
+    WindowedPatch(windowed_patch::Processor),
 }
 
 impl ImageProcessor {
@@ -464,6 +491,9 @@ impl ImageProcessor {
             }
             ImageSettings::Mimo(settings) => Profile::MiMo(mimo::load(&settings, limits)?),
             ImageSettings::PatchMerge(settings) => Profile::PatchMerge(patch_merge::Processor::load(settings, limits)?),
+            ImageSettings::WindowedPatch(settings) => {
+                Profile::WindowedPatch(windowed_patch::Processor::load(settings, limits)?)
+            }
             ImageSettings::Qwen(settings) => {
                 Profile::Qwen(qwen::QwenProcessor::load(&settings, limits)?)
             }
@@ -554,12 +584,14 @@ impl ImageProcessor {
             Profile::PaddedGrid => ImagePreparationKind::PaddedGrid,
             Profile::AreaBudget(_) => ImagePreparationKind::AreaBudget,
             Profile::MaxSidePatchMerge(_) => ImagePreparationKind::MaxSidePatchMerge,
+            Profile::WindowedPatch(_) => ImagePreparationKind::WindowedPatch,
         }
     }
 
     pub(crate) fn envelope(&self) -> Option<&patch_merge::Envelope> {
         match &self.profile {
             Profile::PatchMerge(processor) => Some(&processor.envelope),
+            Profile::WindowedPatch(processor) => processor.envelope.as_ref(),
             _ => None,
         }
     }
@@ -567,6 +599,7 @@ impl ImageProcessor {
     fn envelope_mut(&mut self) -> Option<&mut patch_merge::Envelope> {
         match &mut self.profile {
             Profile::PatchMerge(processor) => Some(&mut processor.envelope),
+            Profile::WindowedPatch(processor) => processor.envelope.as_mut(),
             _ => None,
         }
     }
@@ -590,6 +623,7 @@ impl ImageProcessor {
             Profile::AreaBudget(processor) => Some(processor.max_soft_tokens()),
             Profile::PatchMerge(processor) => Some(processor.max_feature_tokens()),
             Profile::MaxSidePatchMerge(processor) => Some(processor.max_feature_tokens()),
+            Profile::WindowedPatch(processor) => Some(processor.max_image_tokens()),
             _ => None,
         }
     }
@@ -610,6 +644,7 @@ impl ImageProcessor {
             Profile::PatchMerge(_) => Some(MERGE * MERGE),
             Profile::AreaBudget(processor) => Some(processor.patches_per_feature()),
             Profile::MaxSidePatchMerge(processor) => Some(processor.patches_per_feature()),
+            Profile::WindowedPatch(_) => Some(windowed_patch::MERGE_SIZE * windowed_patch::MERGE_SIZE),
             _ => None,
         }
     }
@@ -646,19 +681,21 @@ impl ImageProcessor {
     pub(crate) fn bind_frontend(
         &mut self,
         frontend: &Frontend,
+        feature_token: Option<u32>,
     ) -> Result<Option<patch_merge::ResolvedEnvelope>> {
         self.envelope_mut()
-            .map(|envelope| envelope.bind_frontend(frontend))
+            .map(|envelope| envelope.bind_frontend(frontend, feature_token))
             .transpose()
     }
 
     pub(crate) fn resolve_envelope(
         &self,
         frontend: &Frontend,
+        feature_token: Option<u32>,
     ) -> Result<patch_merge::ResolvedEnvelope> {
         self.envelope()
             .ok_or("image preparation profile defines no envelope tokens")?
-            .resolve(frontend)
+            .resolve(frontend, feature_token)
     }
 
     pub(crate) fn check_batch(&self, images: usize, patches: usize) -> Result<()> {
@@ -1080,6 +1117,7 @@ impl ImageProcessor {
             Profile::PaddedGrid => padded_grid::geometry(self.limits, width, height),
             Profile::AreaBudget(profile) => profile.geometry(width, height),
             Profile::MaxSidePatchMerge(profile) => profile.geometry(width, height),
+            Profile::WindowedPatch(profile) => profile.geometry(width, height),
         }
     }
     pub fn resized_rgb(&self, image: &RgbImage) -> Result<(ImageGeometry, Vec<u8>)> {
@@ -1096,6 +1134,7 @@ impl ImageProcessor {
             Profile::PaddedGrid => Err("padded-grid preparation pads with values outside RGB8; use process".into()),
             Profile::AreaBudget(profile) => profile.resized_rgb(image),
             Profile::MaxSidePatchMerge(profile) => profile.resized_rgb(image),
+            Profile::WindowedPatch(profile) => profile.resized_rgb(image),
         }
     }
     pub fn process(&self, images: &[RgbImage]) -> Result<ProcessedImages> {
@@ -1117,6 +1156,7 @@ impl ImageProcessor {
             Profile::PaddedGrid => padded_grid::process(self.limits, images),
             Profile::AreaBudget(profile) => profile.process(images),
             Profile::MaxSidePatchMerge(profile) => profile.process(images),
+            Profile::WindowedPatch(profile) => profile.process(images),
         }
     }
     pub fn expand_prompt(
@@ -1146,6 +1186,9 @@ impl ImageProcessor {
             Profile::AreaBudget(_) => {
                 Err("area-budget image expansion requires its prepared layout".into())
             }
+            Profile::WindowedPatch(_) => {
+                Err("windowed-patch image expansion requires its prepared layout".into())
+            }
         }
     }
 }
@@ -1163,6 +1206,7 @@ pub(super) fn fixed_patch_features(
         ImagePreparationKind::Radio => Some(768),
         ImagePreparationKind::Glm => Some(1176),
         ImagePreparationKind::PaddedGrid => Some(padded_grid::FEATURES),
+        ImagePreparationKind::WindowedPatch => Some(windowed_patch::FEATURES),
         ImagePreparationKind::PatchMerge
         | ImagePreparationKind::AreaBudget
         | ImagePreparationKind::MaxSidePatchMerge => None,
