@@ -1,0 +1,7 @@
+deltas 0
+standard 54473a213ce19717bed2472778f1a34b97d3d279
+53e8c8645c33a2df68b1c6466aaab084a6aa9a00 openspec/changes/close-superseded-prs-and-rebase-622/.openspec.yaml
+1bc047eb33bc873b689d42202b5a652b70df8ef6 openspec/changes/close-superseded-prs-and-rebase-622/design.md
+144ed5edea0caa65969e80946e394447ff848c7a openspec/changes/close-superseded-prs-and-rebase-622/proposal.md
+6f68fee72310ffd4670182906da84c964d4043f9 openspec/changes/close-superseded-prs-and-rebase-622/specs/upstream-contribution-branch/spec.md
+22ff48f1a249f5f34aa00ab826c48e967aa019e3 openspec/changes/close-superseded-prs-and-rebase-622/tasks.md
