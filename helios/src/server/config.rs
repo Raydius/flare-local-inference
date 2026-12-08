@@ -836,12 +836,28 @@ pub(crate) fn validate_loaded_image_processor(
         == Some(crate::model::contract::ImageLayoutKind::Bracketed);
     let row_broken = model.contract.frontend.image_layout
         == Some(crate::model::contract::ImageLayoutKind::RowBroken);
+    let uses_bracketed_envelope = matches!(
+        model.contract.frontend.image_layout,
+        Some(
+            crate::model::contract::ImageLayoutKind::Bracketed
+                | crate::model::contract::ImageLayoutKind::Windowed
+        )
+    );
     let image_tokens = model.contract.frontend.image_tokens.as_ref();
     let span = image_tokens.and_then(|layout| layout.span.as_ref());
-    if bracketed {
+    if uses_bracketed_envelope {
         let tokens =
             image_tokens.ok_or("bracketed image layout requires declared frontend.image_tokens")?;
         if let Some(span) = tokens.span.as_ref() {
+            if processor
+                .envelope()
+                .is_some_and(|envelope| envelope.is_marker_only())
+            {
+                return Err(
+                    "windowed-patch envelope strings must be omitted when image_tokens.span is declared"
+                        .into(),
+                );
+            }
             if tokens.feature_token == span.start_token
                 || tokens.feature_token == span.end_token
                 || span.start_token == span.end_token
@@ -878,12 +894,23 @@ pub(crate) fn validate_loaded_image_processor(
             )
             .into());
         }
-    } else if vision.patch_features != 0 && width != vision.patch_features {
-        return Err(format!(
-            "image preparation patch width ({width}) differs from prepared vision.patch_features ({})",
-            vision.patch_features
-        )
-        .into());
+    } else {
+        if let Some(layout) = model.contract.frontend.image_layout {
+            let expected = crate::frontend::images::packing::pixel_row_width(layout, vision)?;
+            if width != expected {
+                return Err(format!(
+                    "image layout patch width ({expected}) differs from image processor ({width})"
+                )
+                .into());
+            }
+        }
+        if vision.patch_features != 0 && width != vision.patch_features {
+            return Err(format!(
+                "image preparation patch width ({width}) differs from prepared vision.patch_features ({})",
+                vision.patch_features
+            )
+            .into());
+        }
     }
     if let Some(expected_pooling) = processor.expected_patches_per_feature()
         && vision.patches_per_feature != expected_pooling
@@ -908,7 +935,7 @@ pub(crate) fn validate_loaded_image_processor(
             "graphs binding image context require declared frontend.image_tokens.span".into(),
         );
     }
-    let max_envelope = if bracketed {
+    let max_envelope = if uses_bracketed_envelope {
         processor
             .max_image_tokens()
             .map(|max_tokens| {
@@ -938,8 +965,9 @@ pub(crate) fn validate_loaded_image_processor(
             .into());
         }
     }
+    let feature_token = image_tokens.map(|tokens| tokens.feature_token);
     if let Some(frontend) = frontend
-        && let Some(resolved) = processor.bind_frontend(frontend)?
+        && let Some(resolved) = processor.bind_frontend(frontend, feature_token)?
     {
         let tokens = image_tokens
             .ok_or("image processor with envelope tokens requires declared frontend.image_tokens")?;
@@ -2003,7 +2031,7 @@ mod tests {
             )
             .is_ok()
         );
-        let pm_resolved = legacy_pm_proc.resolve_envelope(&frontend).unwrap();
+        let pm_resolved = legacy_pm_proc.resolve_envelope(&frontend, None).unwrap();
         assert_eq!(
             (pm_resolved.image_id, pm_resolved.start_id, pm_resolved.end_id),
             (image_id, start_id, end_id)
@@ -2070,7 +2098,6 @@ mod tests {
             err.message
         );
     }
-
     #[test]
     fn diffusion_sleep_and_wake_resolve_identically_across_sources() {
         let idle = Some(std::time::Duration::from_secs(300));
@@ -2110,7 +2137,6 @@ mod tests {
             (idle, false)
         );
     }
-
     #[test]
     fn validate_loaded_image_processor_binds_and_checks_row_broken() {
         use crate::{
@@ -2613,4 +2639,3 @@ mod tests {
             assert!(err.contains("does not support video"), "{err}");
         }
     }
-}

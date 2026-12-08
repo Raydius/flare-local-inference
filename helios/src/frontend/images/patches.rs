@@ -249,6 +249,8 @@ impl PatchProcessor {
             interpolation_indices: Vec::new(),
             interpolation_weights: Vec::new(),
             cu_seqlens: vec![0],
+            cu_window_seqlens: vec![],
+            reverse_index: vec![],
         };
         result.reserve_outputs(total, pixel_width, false, images.len(), images.len() + 1)?;
         let normalized = self.normalized_lut();
