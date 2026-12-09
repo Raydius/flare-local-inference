@@ -68,6 +68,35 @@ qualification lives in [Windows serving](windows.md),
 [the desktop client](../flare-winui/README.md), and
 [model preparation and serving](model-preparation.md).
 
+## Release tags
+
+A tag publishes a release only when its name has one of two forms. Each number
+is a decimal integer without leading zeros.
+
+| Tag | Meaning | Version |
+|---|---|---|
+| `vMAJOR.MINOR.PATCH` | The upstream release the fork is based on | `MAJOR.MINOR.PATCH` |
+| `vMAJOR.MINOR.PATCH-rN` | Fork revision `N` of that upstream release, counted from 1 | `MAJOR.MINOR.PATCH-rN` |
+
+The release version is the tag name without its `v`. `flare --version`, the
+Cargo version in the three release manifests, and the
+[serving image](#publish) tag all equal it: tag `v0.3.2-r2` gives
+version `0.3.2-r2`. Cargo orders `0.3.2-r2` as a pre-release of `0.3.2`; no
+release crate is published to a registry, so that ordering selects nothing.
+
+A revision tag names the newest upstream release tag that is an ancestor of the
+fork's base; it does not state that the base is that tag's commit. The base of
+`v0.3.2-r2` is upstream `c915b5f0`, 27 commits past `v0.3.2`. The "Stack base"
+line of [README.md](../README.md) and the record of bases in
+[FORK.md](../FORK.md) give the base commit of each revision.
+The Python packages keep their own versions.
+
+The workflows' tag filters are glob patterns and also match numbers with
+leading zeros, so each workflow checks the exact form before it resolves a
+version and fails on any other name, such as `v0.3.2-r02`, `v0.3.2-rc1`, or `v0.3.2-r`.
+`scripts/set_release_version.py` refuses the same strings and then writes no
+manifest.
+
 ## Serving container
 
 The root `Dockerfile` compiles `flare` with Helios into a Debian slim image
@@ -121,6 +150,30 @@ docker run --rm --name flare \
   `selene-manager/deploy/seccomp-io-uring.json`), a writable `10001:10001`
   prefix-cache disk bind mount, and `--ulimit memlock=-1:-1` for pinned
   transfer storage.
+
+## Publish
+
+Pushing a release tag on the default branch runs `.github/workflows/container.yml`,
+which builds the root `Dockerfile` and publishes `ghcr.io/<owner>/hyperflare-inference:VERSION` and
+`:sha-<commit>` to the GitHub container registry. A release tag is
+`vMAJOR.MINOR.PATCH` or `vMAJOR.MINOR.PATCH-rN`, as
+[binary releases](#release-tags) defines, and `VERSION` is the tag name
+without its `v`: tag `v0.3.2-r2` publishes `:0.3.2-r2`. The workflow refuses any
+other tag name before it resolves a version. It stamps the
+version with `scripts/set_release_version.py` before building, so `flare --version`
+in the image reports the release version. A `workflow_dispatch` run on a version
+tag rebuilds that release the same way; one on a branch publishes only the `sha-`
+tag and keeps the tree's `0.0.0` build. After pushing, the workflow
+pulls the `sha-` tag and requires `--version` to match and `run --help` to list the
+serving overrides this fork adds to `flare run`.
+
+The registry creates a package private, so set the package visibility to public
+once per repository before consumers can pull without a token. The image carries
+this fork's runtime changes — the `helios/proto` contract delta and the
+`flare-cli` serving overrides — so a published model card names the image and pins
+it by tag and `@sha256:` digest; the reported version alone does not identify the
+patch set. The core side of a published package follows
+[production signing](signing.md).
 
 ## Debian package
 

@@ -209,7 +209,7 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
 - [ ] Qualify measured-work checkpoint selection and history-rewrite reuse through
       Qwen, GLM, DeepSeek, MiMo, Step, and Nemotron services with warm timing
       catalogs, host copy-out pressure, and tensor-parallel execution. See
-      core-design.md#exact-endpoint-capture and scheduling-runtime-design.md.
+      gpu-prefix-cache.md#exact-endpoint-capture and scheduling-runtime-design.md.
 
 - [ ] Correct the 10-byte core payload fixtures in Orbit agent tests
       running_groups_are_stopped_and_outlive_their_controller_session and
@@ -232,7 +232,7 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
 
 - [ ] Orbit: mDNS discovery of agents, the fabric check with a ring-order proposal,
       preparation through agents (PREPARE, `flare orbit prepare`), and
-      reconciliation (`flare orbit apply`). See orbit-proposals.md.
+      reconciliation (`flare orbit apply`). See orbit.md.
 
 - [ ] Restore preparation/serving RoCE proxy parity once FlashInfer main includes
       the sequence-limit guard and protocol verification additions. The pinned
@@ -240,7 +240,7 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       declares ABI 11; helios/native/roce_proxy.c implements ABI 10 and
       helios/src/execution/roce.rs loads only cores recording ABI 9 or 10.
       Confirm with a multi-host core prepared from the pin whether serving
-      rejects it. See roce-ring.md#protocol-model-and-runtime-checks.
+      rejects it. See multi-host.md#roce-ring-and-chain-transport.
 
 - [ ] Validate the unbuffered Windows core guard and parallel disk workers with
       complete DeepSeek Engram serving and with complete Qwen PLE serving;
@@ -421,7 +421,7 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       other recipes, TP2 and TP3, and --roce-chain on hosts cabled as a chain.
       Close each when preparation, export, native serving, signed-core
       verification, and coordinated shutdown complete on that configuration.
-      See roce-ring.md.
+      See multi-host.md#roce-ring-and-chain-transport.
 
 - [ ] Verify ConnectX-7 peer reachability and measure throughput with MTU 1500
       and MTU 9000 on direct and switched DGX Spark fabrics before preferring
@@ -440,7 +440,7 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
 - [ ] Decide whether the container runs under a UID absent from its user
       database. Flare exits when the home directory cannot be resolved
       (home_directory in flare/src/environment.rs), and the image defines only
-      UID 10001. See container.md.
+      UID 10001. See packaging-and-release.md#serving-container.
 
 - [ ] Qualify the remaining Windows serving configurations on RTX Spark N1X:
       concurrent generation, where Qwen3.8 27B requests can emit EOS early and
@@ -477,7 +477,7 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       10.0.26100.0, Clang, and winget that scripts/setup_windows.ps1 and
       flare-winui/build.ps1 expect, that the x64 desktop links, and that a hosted
       Windows session can open the desktop window. Close when one dispatched run
-      passes on all four runners. See release.md.
+      passes on all four runners. See packaging-and-release.md#binary-releases.
 
 - [ ] Review THIRD_PARTY_NOTICES.md's statement of the terms under which the
       Windows desktop archive redistributes the Windows App SDK and Visual C++
@@ -485,7 +485,7 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
 
 - [ ] Publish Debian packages with releases and update the APT repository from
       them. release.yml builds no .deb, and no tracked tool builds or signs an
-      APT index. See debian.md and release.md.
+      APT index. See packaging-and-release.md#debian-package and packaging-and-release.md#binary-releases.
 
 - [ ] Gate the Triton kernel-resolution freeze guard on planning state rather than module name:
       `b12x/compile_plan.py:548-556` and `:587-593` only check `b12x.*` JITs, so an unprepared

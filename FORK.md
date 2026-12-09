@@ -91,7 +91,7 @@ base/current (tag → an upstream recipes commit)
 - **Pairing.** A release is one tag name, `vX.Y.Z-rN`, in both forks: `vX.Y.Z` is the newest
   upstream core release tag that is an ancestor of the stack's base commit, which may lie past
   that tag, and `N` counts fork revisions of it from 1
-  ([docs/release.md](docs/release.md#release-tags)). The recipes fork's tagged commit locks
+  ([docs/packaging-and-release.md](docs/packaging-and-release.md#release-tags)). The recipes fork's tagged commit locks
   `ignition` at the core fork's tagged commit. Change the core commit in the recipes fork's
   `pyproject.toml`, then `uv lock`; the image build below refuses a lock that names another
   core commit. The core fork's tag publishes the serving image and the release binaries; the
