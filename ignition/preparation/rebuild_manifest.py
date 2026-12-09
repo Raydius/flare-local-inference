@@ -453,6 +453,8 @@ def reproduction_arguments(model, plan, *, compiled_forwards=None, multi_host=No
         updates['tensor_parallel'] = plan.world_size
     if updates:
         params = replace(params, **updates)
+    # The shard count that fed this plan's parameter context: recorded and resolved values must agree.
+    lcm_shards = plan.parameter_context.lcm_shards
     context = ParameterContext(
         recipe=plan.recipe,
         checkpoint=plan.checkpoint,
@@ -460,12 +462,17 @@ def reproduction_arguments(model, plan, *, compiled_forwards=None, multi_host=No
         defaults=plan.recipe.parameters,
         gpus=plan.gpus,
         world_size=plan.world_size,
+        lcm_shards=lcm_shards,
     )
     program = current_prog() if prog is None else prog
     args = [program, 'export', target]
     if model.directory is not None:
         # A directory names no recipe, and several recipes may declare its architecture.
         args.extend(['--recipe', plan.recipe.name])
+    if lcm_shards is not None:
+        # The shard count decides the atom layout the core is assembled from, so a record without it
+        # rebuilds a different core than the one it documents.
+        args.extend(['--_lcm-shards', str(lcm_shards)])
     return [*args, *params.reproduction_args(context)]
 
 
