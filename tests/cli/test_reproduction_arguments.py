@@ -5,7 +5,7 @@
 
 Two synthetic recipes declare the same architecture. A checkpoint directory resolves to the first of them
 unless `--recipe` names the other, and the named recipe's parameters must govern parsing, `--help`, and the
-rebuild record's reproduction arguments.
+rebuild record's reproduction arguments, which carry the shard count a unified export gives its children.
 """
 
 import argparse
@@ -16,7 +16,7 @@ from types import MappingProxyType
 import pytest
 
 from ignition import planning
-from ignition.cli import _parser, _subcommand_parser, parse_args
+from ignition.cli import _parser, _subcommand_parser, parse_args, preparation
 from ignition.declaration import Checkpoint, RankCosts, Recipe, SamplingDefaults
 from ignition.errors import UsageError
 from ignition.parameters import ParameterContext, ParameterScope, RecipeParameters, param
@@ -25,15 +25,27 @@ from ignition.registry import resolve
 
 GIB, MIB = 1 << 30, 1 << 20
 ARCHITECTURE = "ToyForCausalLM"
+# The shared atom shard count a unified export hands its children, recorded so a rebuild assembles the
+# same layout.
+LCM_SHARDS = 4
 
 # `ignition export` options outside the recipe parameters that reproduction arguments omit. Each selects
 # where the export reads or writes, who signs it, which host resources preparation uses, or what the
 # terminal shows; none changes the prepared model.
 NOT_REPRODUCED = frozenset({
     "--help", "--config", "--verbose", "--no-weights", "--reuse-weights", "--publisher-key", "--repo-id",
-    "--official-source", "--tuning-gpus", "--transfer-streams", "--rendezvous"})
+    "--official-source", "--tuning-gpus", "--transfer-streams", "--rendezvous",
+    # A unified export compares payloads it has already assembled; the comparison is not part of a core.
+    "--fail-on-divergence",
+    # The parent's staging directory; a rebuilt command exports into the shared model cache instead.
+    "--_export-destination",
+    # The parent's scratch atom blobs; a rebuilt export stages and discards its own.
+    "--_lcm-atom-dir"})
 # Reproduced only for a multi-host plan, which a single-host test plan does not exercise.
 MULTI_HOST_ONLY = frozenset({"--ranks"})
+# Names the tensor-parallel sizes one unified export builds; the record documents one deployment and
+# already carries its rank count as `--gpus` or `--ranks`.
+UNIFIED_EXPORT_ONLY = frozenset({"--tp"})
 
 
 @dataclass(frozen=True)
@@ -106,7 +118,8 @@ def test_recipe_is_refused_for_an_alias_and_for_an_unknown_name(directory):
 def _directory_plan(directory):
     model = resolve(str(directory), recipe_name="toy_b", recipes=RECIPES)
     gpu = planning.Gpu(0, "NVIDIA RTX PRO 6000 Blackwell", "GPU-0000", 96 * GIB, 95 * GIB, (12, 0))
-    return model, planning.plan(model.recipe, model.checkpoint, (gpu,), selected=(0,), reserve_bytes=0)
+    return model, planning.plan(model.recipe, model.checkpoint, (gpu,), selected=(0,), reserve_bytes=0,
+                                lcm_shards=LCM_SHARDS)
 
 
 def test_directory_reproduction_names_the_recipe_and_parses_back(directory):
@@ -116,6 +129,19 @@ def test_directory_reproduction_names_the_recipe_and_parses_back(directory):
     assert arguments[arguments.index("--recipe") + 1] == "toy_b"
     assert not any(str(directory.parent) in argument for argument in arguments)
     assert parse_args([*arguments[1:], "--config", "config.toml"], recipes=RECIPES).recipe_name == "toy_b"
+
+
+def test_rebuild_record_carries_the_lcm_shard_count_and_replans_identically(directory):
+    model, plan = _directory_plan(directory)
+    arguments = rebuild_manifest.reproduction_arguments(model, plan, compiled_forwards=True)
+    assert arguments[arguments.index("--_lcm-shards") + 1] == str(LCM_SHARDS)
+    rebuilt = parse_args([*arguments[1:], "--config", "config.toml"], recipes=RECIPES)
+    assert rebuilt.lcm_shards == LCM_SHARDS
+    second = planning.plan(model.recipe, model.checkpoint, plan.gpus, selected=(0,), reserve_bytes=0,
+                           parameters=preparation.resolve_parameters(model, rebuilt),
+                           lcm_shards=rebuilt.lcm_shards)
+    assert second.parameters == plan.parameters
+    assert second.parameter_context.lcm_shards == plan.parameter_context.lcm_shards
 
 
 def test_every_export_flag_outside_the_recipe_parameters_is_reproduced_or_listed(directory):
@@ -129,5 +155,5 @@ def test_every_export_flag_outside_the_recipe_parameters_is_reproduced_or_listed
             and not isinstance(action, argparse._HelpAction)}
     recorded = {argument for argument in rebuild_manifest.reproduction_arguments(model, plan, compiled_forwards=True)
                 if argument.startswith("--")}
-    assert sorted(base - recorded - NOT_REPRODUCED - MULTI_HOST_ONLY) == []
+    assert sorted(base - recorded - NOT_REPRODUCED - MULTI_HOST_ONLY - UNIFIED_EXPORT_ONLY) == []
     assert not NOT_REPRODUCED & recorded
