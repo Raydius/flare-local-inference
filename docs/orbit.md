@@ -248,7 +248,7 @@ available rails ([`flare-cli/src/orbit/controller.rs`](../flare-cli/src/orbit/co
 defaulting to `8` for `orbit push` (`stage_only`) or when `orbit run` stages a multi-host
 core from a non-rank-0 node. On `orbit run`, when the core is single-rank, controller-local,
 or already on rank zero, the controller appends `--transfer-streams 1` to `grant.serving`
-regardless of CLI or saved `transfer_streams` (see [TODO.txt](TODO.txt)).
+regardless of CLI or saved `transfer_streams` (see [TODO.md](TODO.md)).
 
 ### Grants and security boundaries
 

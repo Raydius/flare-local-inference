@@ -26,7 +26,7 @@
 //! `Metaspace` arm of `pre_tokenizer_is_chunk_safe` in `helios/src/frontend/mod.rs`) would
 //! tokenize a region re-encoded without the added vocabulary differently from the first pass; none
 //! of the twelve tokenizers tested here uses one (asserted on load; `Metaspace(Never)` is
-//! allowed), and only Muse Spark in docs/TODO.txt remains unread.
+//! allowed), and only Muse Spark in docs/TODO.md remains unread.
 
 #[path = "support/templates.rs"]
 mod template_fixtures;

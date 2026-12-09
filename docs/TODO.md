@@ -551,3 +551,87 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       and PooledStore track active transfer rates for write-side spill
       profitability while keeping online restore admission on wall-clock latency,
       with unit tests covering each tier.
+
+- [ ] Qualify a CheckpointOverlay checkpoint on a second model recipe beyond the
+      glm53 recipe in local-inference-lab/hyperflare-recipes (which declares
+      brandonmusic/glm-5.3-flash-tr3-fp8 and
+      brandonmusic/GLM-5.3-Flash-TrellisMX-2.375bpw-QEC) end to end through
+      resolution, export, and `flare run` serving; remove when two distinct
+      recipes have qualified overlay checkpoints.
+
+- [ ] Finish remaining GPU qualification of core-declared FP32 `core_parameters`:
+      run a fresh in-tree `ignition export`, verify joint per-row output parity
+      inside a proven co-batched `batch >= 2` native `flare run` wave, and
+      verify full-recipe `--direct` GPU execution. Pre-exported SM120 `flare run`
+      serving (declaring core + pre-existing declaration-free core) and
+      fixture-based `DirectServer` CUDA-graph / `--eager` GPU runs are covered in
+      tests/server/test_core_parameters.py and
+      tests/direct/test_core_parameters_cuda.py. Close when the remaining GPU
+      runs pass and the notes in docs/api.md and docs/direct-execution.md are
+      updated.
+
+- [ ] Verify threaded-rank agreement/timing rejection after pop_completed_front
+      and poison teardown through poll_ranks, rank_loop, and close in
+      helios/src/execution/threaded.rs against real multi-GPU CUDA executors
+      (beyond the bounded TLA+ models and CPU coordinator tests).
+
+- [ ] Qualify threaded executor multi-GPU collective, failure-after-local-enqueue,
+      and graph/cache/input-frame storage-lifetime protection on a real exported
+      TP core via FLARE_THREADED_TEST_CORE in
+      helios/src/execution/threaded/cuda_tests.rs (synthetic 4-GPU CUDA tests
+      now cover pipelining, barrier/window backpressure, coordinate_step
+      cancel, peer-validation failure, failure at local_submit after commit,
+      in-flight drain, poison, and repeated checked teardown). See
+      verification/helios-lifecycle/README.md#assumptions-and-limits.
+
+- [ ] Confirm fixed external-address core loading with the native exporter under
+      repeated `test_core_replays_without_python` + `exec_handover` runs
+      (`helios/src/runtime_core/va_guard.rs` now places best-effort exterior
+      one-page `PROT_NONE` bookends before `cuInit(0)` on Linux to block
+      contiguous `mmap(NULL, L)` placements larger than each `< 8.0625 GiB`
+      merged interval without mapping the recorded interiors; qualified live on
+      SM120 / CUDA 13.2 across `fixed_core_fixture.py` legacy/payload + 5x
+      `exec_handover` + 25x fresh-process replays).
+
+- [x] Deduplicate received CX7 peer rank companions into the shared model cache
+      blob store (`helios/src/core/cache.rs`, `flare-cli/src/distribution.rs`).
+      Remaining Orbit pre-staging unification: allow peer serving receivers to
+      read rank data staged by `flare orbit push` through `helios/src/core/cache.rs`
+      instead of `flare-cli/src/core_cache.rs`. See core-format-design.md and orbit.md.
+
+- [ ] Qualify RoCE ring transport beyond GLM-5.3 Flash TP4 (CPU proxy) and
+      Qwen3.8-27B / DeepSeek-V4.1 TP4 (hardware hairpin) on four DGX Sparks:
+      other recipes, TP2 and TP3, and --roce-chain on hosts cabled as a chain.
+      Close each when preparation, export, native serving, signed-core
+      verification, and coordinated shutdown complete on that configuration.
+      See multi-host.md#roce-ring-and-chain-transport.
+
+- [ ] Qualify the selene test suite on Windows ARM64 (cargo test --locked
+      --release --manifest-path selene/Cargo.toml) and investigate the cache
+      read-ahead test stalls on ARM64; Windows x86_64 selene passes in
+      .github/workflows/rust-cpu.yml under --test-threads=1. See windows.md.
+
+- [ ] Run the Helios release tests on Windows ARM64 (cargo test --locked
+      --release --manifest-path helios/Cargo.toml --features runtime-core,server)
+      to qualify the full test suite on an ARM64 Windows host; Windows x86_64
+      Helios passes in .github/workflows/rust-cpu.yml.
+
+- [ ] Update the hardcoded 31-element dense_gemm parameter-size list in
+      helios/tests/runtime_core_fixture.py so it matches the parameter sizes
+      emitted by b12x kernels, and re-enable
+      tests/preparation/test_core_snapshot.py and
+      tests/preparation/test_runtime_core.py in .github/workflows/gpu-tests.yml.
+
+- [ ] Add a parser-start test in helios/tests/parser_start.rs for Muse Spark,
+      whose Jinja prompt skips a marker spelled by request text, with the gated
+      checkpoint tokenizer and prepared chat template; Muse Spark remains
+      inaccessible in this test environment. Close when Muse Spark has a
+      generation-prompt case and a continued-message case.
+
+- [ ] Run helios/tests/ordinary_tokens.rs against the gated Muse Spark tokenizer
+      and read its pre-tokenizer for prefix-prepending Metaspace (see the test
+      header). Close when Muse Spark passes and does not use prefix-prepending
+      Metaspace, or loading rejects it.
+
+- [ ] Guard or stride the 65,535 * 1024 (~64 MiB/uint8 row) gridDim.y ceiling
+      in ignition/components/state.py row kernels.

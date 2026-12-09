@@ -377,7 +377,7 @@ acquisition, SHA-256 verification of external companions, zero-copy cache
 adoption (`AcquisitionPlan::adopt_companions`), and legacy derivation
 round-trips are qualified via CPU tests. Not qualified: arm64/GB10
 unified-export serving, live remote-Hub cross-repository downloads, and
-legacy full-model TP2 derivation resharding ([TODO.txt](TODO.txt)).
+legacy full-model TP2 derivation resharding ([TODO.md](TODO.md)).
 
 ### Download behavior
 

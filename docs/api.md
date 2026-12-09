@@ -419,7 +419,7 @@ empty summary; opaque encrypted-only histories are rejected. Plaintext
   canonicalizes `-0.0` to `+0.0`, and hashes name + FP32 bits in declaration
   order into the prefix root so distinct values never share checkpoints (cores
   without declared core parameters hash only domain tag and core identity;
-  tracked items in [TODO.txt](TODO.txt)).
+  tracked items in [TODO.md](TODO.md)).
 - **Grammars & stops.** JSON Schema (`response_format`, `text.format`,
   `output_config.format`) and Lark `grammar` constrain final answers while
   permitting reasoning and tool calls (conversational JSON injects schema +
