@@ -10,9 +10,9 @@ This page lists each active and retired patch, what it does, and whether upstrea
 | Upstream base | `de91bf16a` (2026-12-05), two commits past upstream tag `v0.6.2` |
 | Recipes fork | [Raydius/hyperflare-recipes](https://github.com/Raydius/hyperflare-recipes) on upstream recipes `6c89721e`; its lock names one commit of this repository |
 | FlashInfer | upstream `local-inference-lab/flashinfer` `d28de1fe`, the revision upstream recipes `6c89721e` locks over core's pin; the fork carries no FlashInfer change |
-| Release name | `v0.6.2-r1`; it names `v0.6.2` because that is the newest upstream tag that is an ancestor of the base ([docs/release.md](docs/release.md#release-tags)) |
+| Release name | `v0.6.2-r1`; it names `v0.6.2` because that is the newest upstream tag that is an ancestor of the base ([docs/packaging-and-release.md](docs/packaging-and-release.md#release-tags)) |
 | Branches | `deploy` (this branch): the patch stack plus the DFlash2 and Elephant-1 work above it. `main`: an unchanged mirror of upstream |
-| Serving image | `ghcr.io/raydius/hyperflare-inference:<version>`, built by `.github/workflows/container.yml` on each `vX.Y.Z` or `vX.Y.Z-rN` tag ([docs/container.md](docs/container.md#publish)) |
+| Serving image | `ghcr.io/raydius/hyperflare-inference:<version>`, built by `.github/workflows/container.yml` on each `vX.Y.Z` or `vX.Y.Z-rN` tag ([docs/packaging-and-release.md](docs/packaging-and-release.md#publish)) |
 | Prepared core | [`raydollete/Qwen3.8-Flash-Next-HyperFlare-A16-Abliterated-1M`](https://huggingface.co/raydollete/Qwen3.8-Flash-Next-HyperFlare-A16-Abliterated-1M), exported with `v0.3.2-r2`; it has not been loaded on `v0.6.2-r1` ([docs/TODO.md](docs/TODO.md)) |
 | Base-move record | `base/current` and the `backup/pre-rebase-<date>-*` tags in both forks, the verdicts below, and the checks a move did not run in [docs/TODO.md](docs/TODO.md) ([FORK.md](FORK.md#moving-to-a-newer-upstream) step 12) |
 
