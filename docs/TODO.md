@@ -89,12 +89,16 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       on two synthetic recipes; no core has been prepared from recorded arguments and compared with
       the core that recorded them.
 
-- [ ] Run `.github/workflows/container.yml` and `.github/workflows/release.yml` on GitHub from a
-      `vMAJOR.MINOR.PATCH-rN` tag. The tag checks of both workflows are tested as shell scripts and
-      `scripts/set_release_version.py` stamps `0.4.1-r1` on x86_64 Linux; unobserved are the second
-      tag filter matching a revision tag, the image build and its version check, the arm64 Linux and
-      both Windows build jobs with a revision version, publication, and whether `gh release create
-      --generate-notes` marks a revision release as the latest.
+- [ ] Reset the committed `0.5.0-r1` package versions in `flare-cli/Cargo.{toml,lock}`,
+      `flare-winui/bridge/Cargo.{toml,lock}`, and `flare-winui/launcher/Cargo.{toml,lock}` back
+      to `0.0.0`, and run `.github/workflows/container.yml` and `.github/workflows/release.yml`
+      on GitHub for `v0.6.2-r1` or the next revision tag. Both workflows passed all Linux
+      (x86_64 and arm64), Windows (x64 and arm64), image-check, and publication jobs on
+      `v0.3.2-r1` and `v0.4.1-r1` (`v0.4.1-r1` published as Latest), `container.yml` passed on
+      `v0.5.0-r1`, `release.yml` failed its `scripts/set_release_version.py --check 0.0.0` gate
+      on `v0.5.0-r1` because `b95c00794` committed `0.5.0-r1` into those Cargo files, and
+      `v0.6.2-r1` has no recorded GitHub Actions run. Remove when `scripts/set_release_version.py
+      --check 0.0.0` passes on `deploy` and both workflows succeed on a current revision tag.
 
 - [ ] Measure the peak memory of a cold build of the serving image (`docker build` of `Dockerfile`).
       The build of the tree stamped `0.4.1-r1` reused BuildKit's cached Cargo output and finished
