@@ -88,6 +88,119 @@ def test_rewrite_export_argv_strips_flags_and_preserves_other_arguments():
     ]
 
 
+def test_rewrite_export_argv_keeps_the_named_recipe_and_local_draft_folder():
+    arities = {
+        "--recipe": OptionArity(1, 1),
+        "--draft-model": OptionArity(1, 1),
+        "--enable-offload": OptionArity(0, 0),
+        "--gpus": OptionArity(1, 1),
+        "--config": OptionArity(1, 1),
+    }
+    tokens = [
+        "export",
+        "toy-finetune",
+        "--config",
+        "/tmp/cfg.toml",
+        "--recipe",
+        "toy_b",
+        "--draft-model",
+        "/models/draft",
+        "--gpus",
+        "0,1",
+        "--enable-offload",
+    ]
+    # `--recipe` names the recipe of a checkpoint directory and `--draft-model` is the recipes
+    # package's local draft folder: neither is a per-deployment option, so both must survive the
+    # rewrite, which every child parses as if it were the original command line.
+    argv = _rewrite_export_argv(
+        tokens,
+        arities=arities,
+        strip_flags=("--enable-offload", "--gpus"),
+        extra_args=("--gpus", "0,1", "--_lcm-shards", "2"),
+        destination=Path("/tmp/stage/00-resident"),
+    )
+    assert argv[argv.index("--recipe") + 1] == "toy_b"
+    assert argv[argv.index("--draft-model") + 1] == "/models/draft"
+    assert argv[argv.index("--gpus") + 1] == "0,1"
+    assert "--enable-offload" not in argv
+
+
+def test_export_unified_children_keep_the_named_recipe_and_local_draft_folder(tmp_path, monkeypatch):
+    import ignition.cli.serve as serve_mod
+    import ignition.preparation.core_snapshot as core_snapshot_mod
+    from ignition.cli.config import Configuration
+    from ignition.parameters import ParameterContext, RecipeParameters
+
+    cfg = Configuration(
+        tmp_path / "config.toml",
+        {
+            "paths": {
+                "hub_cache": str(tmp_path / "hub"),
+                "kernel_cache": str(tmp_path / "kernels"),
+                "core_cache": str(tmp_path / "cores"),
+            },
+        },
+        True,
+    )
+    fake_gpus = tuple(SimpleNamespace(index=i) for i in range(2))
+    monkeypatch.setattr(serve_mod.Host, "discover", classmethod(lambda cls: SimpleNamespace(gpus=fake_gpus)))
+    monkeypatch.setattr(serve_mod, "derive", lambda *a, **kw: SimpleNamespace(world_size=2))
+    monkeypatch.setattr(
+        serve_mod,
+        "_publisher",
+        lambda *a, **kw: SimpleNamespace(development=False, namespace="dev", native_request={}),
+    )
+    monkeypatch.setattr(
+        core_snapshot_mod,
+        "payload_assemble_lcm",
+        lambda child_dirs, combined_dir, **kw: SimpleNamespace(
+            payloads=len(child_dirs),
+            total_bytes=4 << 30,
+            shared_bytes=1 << 30,
+            shard_bytes=2 << 30,
+            per_tp_bytes=1 << 30,
+            divergences=[],
+        ),
+    )
+    monkeypatch.setattr(
+        core_snapshot_mod,
+        "payload_convert_cache",
+        lambda combined_dir, cache, **kw: SimpleNamespace(entry_path=cache / "installed"),
+    )
+
+    model = SimpleNamespace(cached=lambda hub: True, directory=None)
+    args = SimpleNamespace(
+        ranks=1,
+        reuse_weights=False,
+        gpus="0,1",
+        tuning_gpus=None,
+        fail_on_divergence=False,
+        _raw_argv=["export", "toy-finetune", "--recipe", "toy_b", "--draft-model", "/models/draft",
+                   "--tp", "2", "--gpus", "0,1"],
+        _option_arities={"--recipe": OptionArity(1, 1), "--draft-model": OptionArity(1, 1)},
+    )
+    params = RecipeParameters()
+    seen: list[tuple[str, list[str]]] = []
+    rc = serve_mod._export_unified(
+        args,
+        cfg,
+        model,
+        None,
+        cache=cfg.directory("core_cache"),
+        repository=None,
+        parameters=params,
+        context=ParameterContext(root=params, defaults=params, command="export"),
+        tp_sizes=(2,),
+        runner=lambda cmd, *, label: seen.append((label, list(cmd))),
+    )
+    assert rc == 0
+    # A child that loses --recipe resolves the directory to the first recipe of its architecture.
+    for label, cmd in seen:
+        assert cmd[cmd.index("--recipe") + 1] == "toy_b", label
+        assert cmd[cmd.index("--draft-model") + 1] == "/models/draft", label
+        assert "--tp" not in cmd
+
+
 def test_export_unified_falls_back_to_cache_and_cleans_temporary_shared_staging(tmp_path, monkeypatch):
     from dataclasses import dataclass, replace
     import ignition.cli.serve as serve_mod
