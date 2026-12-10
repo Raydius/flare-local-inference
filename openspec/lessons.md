@@ -94,3 +94,19 @@ entries you consulted.
 - Resolution: the owner's named tag or commit is the goal, and nothing older is ever a test target or test environment. `FORK.md` "Moving to a newer upstream" builds the image from the replayed commits before the gate (step 9), records the baseline at the target in that image, and runs no suite on intermediate commits.
 - Accelerator: before any test command of a rebase, compare the image's `org.opencontainers.image.revision` label and the mounted tree's `HEAD` with the commits under test; stop when either names an older commit.
 - Source: rebase onto upstream e85019b9 (2026-11-30)
+
+## clean-merge-silently-drops-fork-edits
+
+- Scenario: Rebasing a 186-commit fork stack onto an upstream that rewrote the same components, then auditing what git merged without a conflict (FORK.md step 8).
+- Trap: A clean merge can silently drop a fork edit whenever upstream rewrote the surrounding code — and step 8's byte-equality proof cannot see it, because the path is upstream-touched and therefore excluded from the set it compares. Two survived in rebase-forks-onto-c55234cd: a replay dropped the `UsageError` import that upstream's retained check raises (NameError at suite time), and the replayed fused `_correct` broke upstream's own bitwise-equality test for `_score` — 92 failing ids that only the suite comparison surfaced, after the audit reported defects=0.
+- Resolution: Compare suites, not just files: baseline-vs-gate sorted failing-id and collected-id diffs (task 4.1's `comm -13`/`comm -23`), plus a fork-line survival sweep that re-checks every line the fork added on paths *both* sides rewrote (`scripts/fork_line_survival.py`, task 2.3 §7). Byte-equality on fork-only paths and range-diff `!` triage do not cover this class.
+- Accelerator: On any move where upstream rewrote component files the fork patched, run the fork-line survival sweep BEFORE calling step 8 clean, and treat "file byte-identical to upstream at the tip" as a question ("did the fork used to change this file?"), not a result.
+- Source: rebase-forks-onto-c55234cd (2026-12-09)
+
+## upstream-moves-mid-replay-refreeze
+
+- Scenario: A multi-hour two-fork replay aimed at the "current" upstream tip the owner named at propose time.
+- Trap: The named tip went stale twice during the work (upstream shipped commits, then the v0.7.3 release), so a replay that "passed" can be aimed at a superseded target; retargeting late means redoing conflict work and rebuilding every image.
+- Resolution: The freeze step carries a move-ahead rule — before the replay, if `upstream/main` has moved past the targets, revise the artifacts and re-freeze; mid-run, advance the completed stack with one `git rebase --onto <new-tip> <old-tip> <branch> --update-refs` (a dry-run `merge-tree` first tells you whether the advance is conflict-free), fast-forward the `main` mirrors with `NO_PUSH=1 scripts/fork/sync.sh`, and re-run audit and gate on the final pair only.
+- Accelerator: Check `upstream/main` freshness immediately before arming the replay and again before building any gate image; on a release announcement mid-run, expect the release-name change too (`vX.Y.Z-r1` follows the newest tag ancestor of the target).
+- Source: rebase-forks-onto-c55234cd (2026-12-09)
