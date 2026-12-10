@@ -238,7 +238,7 @@ and readmission, and packing verifies bit-exact agreement on every upload.
 
 ## Frontend implementations
 
-Independent enums in `proto/runtime_core.proto` (lines 455–501) select tool
+Independent enums in `proto/runtime_core.proto` (lines 455–502) select tool
 parsers, reasoning parsers, image preparation, and image layouts as reusable
 algorithms. `TAGGED_JSON` and `THINK_TAGS` require nonempty distinct `open` and
 `close` delimiters; `DSML` pairs only with fixed `<think>`/`</think>` or no

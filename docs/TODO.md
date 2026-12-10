@@ -23,15 +23,77 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       new base and the fixed-7 A/B of `qualify/results/dflash2-history-drafts/` reproduces.
 
 - [ ] Export and serve the operator's Qwen profile, Muse Glimmer and Elephant-1 on
-      `v0.6.2-r1` (preparation image `local/flare-ignition:0.6.2-r1`). The base move to
-      `de91bf16a` ran no export: the operator runs the exports and served checks of FORK.md
-      step 11, and until then the console profiles serve packages prepared on earlier
-      releases. Remove when all three export and pass their served checks.
+      `v0.7.3-r1` (preparation image `local/flare-ignition:0.7.3-r1`). The base move to upstream
+      `86018cf1` with recipes `8ce927aa` ran no export: the agent preparing the move hands over the
+      image tag and both commits and stops, the operator chooses, names and runs the exports and
+      served checks of [FORK.md](../FORK.md) step 11, and `deploy` moves and `v0.7.3-r1` is tagged
+      in both forks only after all three are reported serving. Until then the console profiles keep
+      serving packages prepared on earlier releases. Remove when all three export and pass their
+      served checks.
+
+- [ ] Run the checks the move to upstream `86018cf1` with recipes `8ce927aa` (2026-12-09) did not
+      run. Each line names why it did not run; remove a line when its check passes on this base.
+      - The 43 `#[ignore]`d Helios cases that need a CUDA device or an exported core: the
+        `FLARE_OFFLOAD_TEST_CORE` offload and KV-codec cases, the Green Context partitions, the
+        cooperative, threaded-rank, event, engram, node-priority, programmatic-edge and
+        shared-memory fixtures, and the registered-memory and copy-engine cases. The move's suites
+        run in CPU-only containers by design.
+      - The 35 `#[ignore]`d Helios cases that need a checkpoint snapshot: DeepSeek V4.1-Flash,
+        GLM-5.3, Nemotron-3.5, Step-5, MiniMax M3, MiMo V2, dense Qwen3.8, Muse Spark, Gemma 4,
+        Kimi K3, Kimi K3.1, the Qwen3.8 checkpoint, and the signed TP1/TP2 and W4A16 fixtures.
+        No snapshot was mounted in those containers.
+      - The five `#[ignore]`d Helios cost and planning measurements that run only in an explicit
+        release invocation: `snapshot_quote_cost_at_production_geometry`,
+        `production_geometry_quote_matches_reference`, `projected_fits_cost_at_production_geometry`,
+        `benchmark_packed_planning`, `mixed_tail_planning_cpu_measurement`.
+      - The 240 `cargo test` ids across `selene`, `selene-manager` and `helios` whose disk thread
+        creates an io_uring: the host's container runtime refuses it (`Operation not permitted`, os
+        error 1), and they fail identically at the baseline and the gate. The `flare-cli` case
+        `unreadable_marker_directory_still_serves_the_verified_rank`
+        (`src/distribution/cache_tests.rs:1281`, "read-only entry unexpectedly recorded a marker")
+        fails on both sides for the same class of reason: the container runs as root, so the
+        directory the test makes unreadable still reads.
+      - The FlashInfer cases that decide the pin. The locked revision
+        `local-inference-lab/flashinfer@de3a55e7` carries the fork's two retired compiler-worker
+        cases as upstream's own tests: `test_run_job_rejects_unresolved_planning_stub` and
+        `test_compile_compress_memo_is_a_program_cache` at
+        `tests/experimental/b12x/preparation/test_first_use_compile.py:478,494`. #215
+        (`adb09a827`), which accepts two value heads per key head, is an ancestor of that revision.
+        No run of this move executed FlashInfer's own test directory, so the pin is untested on
+        this base; the core suite's six `tests/components/test_sampling_flashinfer.py` cases
+        skipped for want of a CUDA device.
+      - The checkpoint-backed cases of the `elephant1` and `muse_glimmer_nvfp4` recipes. Their CPU
+        tests run on the two checkpoints' configuration files held in the tree, and the
+        snapshot-backed cases skip when `FLARE_MUSE_GLIMMER_SNAPSHOT` names no checkpoint. Neither
+        Hugging Face repository is gated as of 2026-12-09, so running them needs the download and a
+        GPU, not a new authorization.
+      - The GPU and tensor-parallel suites, skipped by the move's design: CPU-only containers on a
+        GPU-less host, so every case gated on `FLARE_RUN_CUDA_TESTS=1` and both tensor-parallel
+        cases stayed unrun.
+
+- [ ] Fix the two import errors in upstream code that the move carried unchanged, so the release
+      review sees a clean tree: `qualify/graph_execution.py:230` imports
+      `hyperflare_recipes.recipes.qwen38.gdn`, a module the recipes tree does not have, and
+      `hyperflare_recipes/recipes/inkling2_parallax/recipe.py:25` imports `Speculation` from
+      `ignition.declaration` in the fallback branch, where core exports `SpeculationParameters`
+      from `ignition.parameters`. Both files are upstream's own at recipes `8ce927aa` and read the
+      same way there and on the fork, so neither is a move regression.
+
+- [ ] Record the first `qwen38` export on this base against the pre-move figures. Upstream recipes
+      `458ff567` (#108) changed the `qwen38` prepared-core identity, so a core exported before the
+      move is re-keyed and any re-tuning expectation follows that commit; and upstream `37fe34ed`
+      replaced the fork's fused multiply-and-sum `_correct` in
+      `hyperflare_recipes/components/candidate_selector.py` with bf16 `torch.bmm` accumulation, so
+      that file is upstream's blob `61cf359e` and the fork's Inductor lowering hint on the path is
+      gone. The export-time effect of that retirement is the operator watch
+      [FORK.md](../FORK.md) step 9 names.
 
 - [ ] Run the recipes fork's `tests/frontend/test_muse_glimmer.py::test_native_muse_glimmer_chat_matches_checkpoint`.
       It builds `helios/Cargo.toml` from the recipes repository's root, which holds no Helios,
-      as upstream's native frontend tests there do (`test_muse_spark.py` fails the same way on
-      upstream recipes `6c89721e`). Remove when those tests locate the core's Helios crate and
+      as upstream's native frontend tests there do — `tests/frontend/test_muse_spark.py` reads
+      `helios/Cargo.toml` from the recipes root (`8ce927aa:tests/frontend/test_muse_spark.py:27,150`)
+      — and both cases skipped in the move's CPU run for their missing pinned checkpoint assets.
+      Remove when those tests locate the core's Helios crate and
       the Glimmer case passes against the checkpoint.
 
 - [ ] Readmit a request to a served Elephant-1 core after preemption, a thinking-budget park or
@@ -43,13 +105,14 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       span validation paths. Remove when the harnesses run on the replayed tip.
 
 - [ ] Run `tests/frontend/prepare_templates.py` with a Hugging Face identity that can read
-      `meta-models/Muse-Spark-Open-816B-A42B-NVFP4`; unauthenticated requests return 401
-      Unauthorized here, so the Muse Spark template cases cannot run on upstream or on the
-      fork. Remove when `FLARE_TEST_TEMPLATE_DIR` resolves for Muse Spark and those tests
-      pass.
+      `meta-models/Muse-Spark-Open-816B-A42B-NVFP4`. That repository is gated: the move's run
+      returned 403 `GatedRepoError` for `chat_template.jinja` at revision `4239e4db`, and an
+      earlier unauthenticated run reported 401 Unauthorized, so the Muse Spark template cases
+      cannot run on upstream or on the fork. Remove when `FLARE_TEST_TEMPLATE_DIR` resolves for
+      Muse Spark and those tests pass.
 
 - [ ] Run FlashInfer's kernel-family GPU tests and the Gated DeltaNet operator GPU tests on
-      the locked upstream revision `d28de1fe`. Upstream #215 (`adb09a827`) accepts two value
+      the locked upstream revision `de3a55e7`. Upstream #215 (`adb09a827`) accepts two value
       heads per key head, which Elephant-1 needs, and no GPU test has run on that revision at
       Elephant-1's geometry. On the earlier `d0301ec6` the family tests failed 13 of 1,250
       cases (the same 13 as on `675984cd`). Remove when both GPU suites run on the locked
@@ -92,23 +155,22 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
 - [ ] Reset the committed `0.5.0-r1` package versions in `flare-cli/Cargo.{toml,lock}`,
       `flare-winui/bridge/Cargo.{toml,lock}`, and `flare-winui/launcher/Cargo.{toml,lock}` back
       to `0.0.0`, and run `.github/workflows/container.yml` and `.github/workflows/release.yml`
-      on GitHub for `v0.6.2-r1` or the next revision tag. Both workflows passed all Linux
+      on GitHub for `v0.7.3-r1` or the next revision tag. Both workflows passed all Linux
       (x86_64 and arm64), Windows (x64 and arm64), image-check, and publication jobs on
       `v0.3.2-r1` and `v0.4.1-r1` (`v0.4.1-r1` published as Latest), `container.yml` passed on
       `v0.5.0-r1`, `release.yml` failed its `scripts/set_release_version.py --check 0.0.0` gate
       on `v0.5.0-r1` because `b95c00794` committed `0.5.0-r1` into those Cargo files, and
-      `v0.6.2-r1` has no recorded GitHub Actions run. Remove when `scripts/set_release_version.py
+      `v0.7.3-r1` has no recorded GitHub Actions run. Remove when `scripts/set_release_version.py
       --check 0.0.0` passes on `deploy` and both workflows succeed on a current revision tag.
 
 - [ ] Measure the peak memory of a cold build of the serving image (`docker build` of `Dockerfile`).
       The build of the tree stamped `0.4.1-r1` reused BuildKit's cached Cargo output and finished
       in about one minute, so it does not bound a build without that cache.
 
-- [ ] Run the GPU tests on upstream `de91bf16a`. The fork's step 9 suites ran on that base in
-      CPU-only containers: core `pytest tests -q` skipped 484 tests and the recipes fork's
-      3,850, `selene-manager`'s `rank_processes` integration test failed 3 cases on both
-      upstream `de91bf16a` and the fork, and no GPU test ran on this base; the
-      tensor-parallel cases need two GPUs.
+- [ ] Run the GPU tests on upstream `86018cf1` with recipes `8ce927aa`. The move's step 9 suites ran
+      on that pair in CPU-only containers: core `pytest tests -q` skipped 494 tests and the recipes
+      fork's `pytest tests -q` skipped 4,689, no GPU test ran, and the tensor-parallel cases need
+      two GPUs.
 
 - [ ] Report FlashInfer's 13 failing tests for the kernel families `qwen38` prepares. On the pin
       `Raydius/flashinfer@d0301ec6` and on `675984cd`, run on an RTX 5060 Ti: nine
@@ -121,14 +183,15 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       them, or a pin passes them.
 
 - [ ] Load the published core `raydollete/Qwen3.8-Flash-Next-HyperFlare-A16-Abliterated-1M`,
-      exported with `v0.3.2-r2`, on the `v0.6.2-r1` serving image and serve a request. Every
+      exported with `v0.3.2-r2`, on the `v0.7.3-r1` serving image and serve a request. Every
       engine version must load cores of earlier versions; this pair has not been run.
 
 - [ ] Make `hub::tests::warm_download_repairs_corrupt_entry_from_signed_source` in the `flare`
       crate independent of timing. It failed once in a full `cargo test --manifest-path
       flare/Cargo.toml` run on `21a18ffb2` with "file identity request failed: connection
       failed" from its local test server, and passed in the next five runs alone in the same
-      image; it passed in the full run on `de91bf16a`. Remove when it passes repeated full-crate
+      image; it passed in the full-crate runs of the move's baseline and gate images at upstream
+      `86018cf1` (2026-12-09). Remove when it passes repeated full-crate
       runs.
 
 - [ ] Make `a_freed_window_credit_is_granted_without_waiting_for_the_clock` in the Selene manager
