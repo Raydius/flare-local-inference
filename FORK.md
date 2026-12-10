@@ -58,11 +58,12 @@ base/current (tag → an upstream commit)
 
 - **`main`** — pristine mirror of `upstream/main`; only ever fast-forwarded
   (`scripts/fork/sync.sh`, `NO_PUSH=1` to skip pushing it to `origin`).
-- **`base/current`** — the upstream commit the stack sits on: `de91bf16a`, two commits past
-  upstream tag `v0.6.2`. Each base move keeps the refs it replaced as
+- **`base/current`** — the upstream commit the stack sits on: `86018cf1`, upstream's `v0.7.3` tip
+  plus one commit ([PR #803](https://github.com/NVIDIA/hyperflare-inference/pull/803), RoCE device
+  and traffic-class selection per host). Each base move keeps the refs it replaced as
   `backup/pre-rebase-<date>-*` tags. README's patch tables give each patch's verdict on this
   base, and [docs/TODO.md](docs/TODO.md) lists the checks a move did not run. The recipes
-  fork's `base/current` is `6c89721e`.
+  fork's `base/current` is `8ce927aa`.
 - **Moving to a newer upstream:** follow [Moving to a newer upstream](#moving-to-a-newer-upstream).
 
 ### The recipes fork
@@ -178,8 +179,18 @@ most of an hour, and the owner has forbidden it on this host.
      nearest similar file, which can be the wrong one, and leaves fork-added files at paths
      upstream renamed away.
    - Regenerate `ignition/preparation/runtime_core_pb2.py` from the merged
-     `helios/proto/runtime_core.proto` with the `protoc` release its header names. Never merge it
-     by hand. Confirm the fork's field and enum numbers are still free in upstream's proto.
+     `helios/proto/runtime_core.proto` with `protoc` from the protocolbuffers/protobuf release
+     `v36.1` (asset `protoc-36.1-linux-x86_64.zip`, `protoc --version` reports `libprotoc 36.1`):
+     that release reproduces upstream's committed gencode byte for byte, and it is the generator
+     every regeneration of this fork uses. Never pick protoc by the gencode header — it reads
+     `Protobuf Python Version: 7.36.1`, the Python runtime's version window, while the repository
+     pins a newer runtime (`protobuf>=7.36.2,<8`), which accepts the 7.36.1 gencode through
+     `ValidateProtobufRuntimeVersion`. The exact invocation runs once per commit that changes the
+     proto, with the merged proto alone in `pb2-merge/src`, and its output is copied over the
+     committed file:
+     `protoc-36.1/bin/protoc --proto_path=pb2-merge/src --python_out=pb2-merge/out runtime_core.proto`.
+     Never merge the gencode by hand. Confirm the fork's field and enum numbers are still free in
+     upstream's proto.
    - Leave the FlashInfer source and `uv.lock` at upstream's through the replay. The pin is
      selected afterwards, by running the fork's FlashInfer cases on upstream's revision.
    - When upstream moves documentation to the recipes repository in a commit after the split,
