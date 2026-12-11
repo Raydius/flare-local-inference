@@ -1,0 +1,8 @@
+deltas 0
+standard 54473a213ce19717bed2472778f1a34b97d3d279
+74693a9224decd25e55d1692b5e364d6f4e74391 README.md
+f9b634654f7d50b15c50b4e561189eaa511fbe19 openspec/changes/pr-qwen38-yarn-dflash2/.openspec.yaml
+f185094f0d0f3096a25910ff9e6bb96cca7818f5 openspec/changes/pr-qwen38-yarn-dflash2/design.md
+9dfa8c89534c920efe7bfcc9d338e089989c61fb openspec/changes/pr-qwen38-yarn-dflash2/proposal.md
+0a1d6576ccaba06039e606f5672dc300b22d2cb3 openspec/changes/pr-qwen38-yarn-dflash2/specs/config-driven-rope-scaling/spec.md
+b908bb9429939a5d0e436f944f40cff4adcac471 openspec/changes/pr-qwen38-yarn-dflash2/tasks.md
