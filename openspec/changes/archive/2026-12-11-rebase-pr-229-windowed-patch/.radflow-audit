@@ -1,0 +1,7 @@
+deltas 0
+standard 54473a213ce19717bed2472778f1a34b97d3d279
+2fdf669aa26b863062303632b9066fc1ec92a09d openspec/changes/rebase-pr-229-windowed-patch/.openspec.yaml
+8dc4f6846a761d78354344c246a9b0bd9ff11cd9 openspec/changes/rebase-pr-229-windowed-patch/design.md
+4048b5ad96698fdeed3438d4e276bbdb90ebed6e openspec/changes/rebase-pr-229-windowed-patch/proposal.md
+73c926f553ed89cb07bc35c6a4095a72738ef6bc openspec/changes/rebase-pr-229-windowed-patch/specs/muse-glimmer-serving/spec.md
+55e578bd5975f9d00cd2725482d6492dd50899d2 openspec/changes/rebase-pr-229-windowed-patch/tasks.md
