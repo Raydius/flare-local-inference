@@ -1,0 +1,8 @@
+deltas 0
+standard 54473a213ce19717bed2472778f1a34b97d3d279
+ecfacacb512dca94fe374b53e423d1e757fedc2e README.md
+f9b634654f7d50b15c50b4e561189eaa511fbe19 openspec/changes/live-yarn2-dflash2-tests/.openspec.yaml
+db87be34a410362fc931bef6df7c505a01ab8847 openspec/changes/live-yarn2-dflash2-tests/design.md
+8f7d50d2ecdb804716f4bbe3d1f5b59774cf2211 openspec/changes/live-yarn2-dflash2-tests/proposal.md
+362a8051c1b52381c9bc360a6b98f76d6fb5371d openspec/changes/live-yarn2-dflash2-tests/specs/long-context-passkey-retrieval/spec.md
+18d34bd1ff92c03eef8a61ea5283fa54107bbdd5 openspec/changes/live-yarn2-dflash2-tests/tasks.md
