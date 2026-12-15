@@ -8,6 +8,8 @@
 
 mod config;
 pub(crate) mod continuations;
+#[cfg(test)]
+pub(crate) use config::validate_loaded_image_processor;
 mod dashboard;
 pub(crate) mod diffusion_runtime;
 pub mod grpc;
