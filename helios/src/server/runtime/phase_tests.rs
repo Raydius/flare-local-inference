@@ -15763,6 +15763,7 @@ fn device_tiering_skips_failed_admissions_active_requests_and_short_replies() {
         prompt_logprobs: false,
         growable_output: false,
         preserve_message_anchor: false,
+        atomic_spans: Vec::new(),
     };
     let h_a = worker.scheduler.admit(spec_a).unwrap();
     let init = worker.scheduler.plan().unwrap();
@@ -15810,6 +15811,7 @@ fn device_tiering_skips_failed_admissions_active_requests_and_short_replies() {
         prompt_logprobs: false,
         growable_output: false,
         preserve_message_anchor: false,
+        atomic_spans: Vec::new(),
     };
     let mut migrate = |pairs: &[(crate::cache::PageId, crate::cache::PageId)]| {
         migrated.borrow_mut().extend_from_slice(pairs);
@@ -15841,6 +15843,7 @@ fn device_tiering_skips_failed_admissions_active_requests_and_short_replies() {
         prompt_logprobs: false,
         growable_output: false,
         preserve_message_anchor: false,
+        atomic_spans: Vec::new(),
     };
     let h_short = admit_with_checkpoint_accounting(
         &mut worker.scheduler,
@@ -15868,6 +15871,7 @@ fn device_tiering_skips_failed_admissions_active_requests_and_short_replies() {
         prompt_logprobs: false,
         growable_output: false,
         preserve_message_anchor: false,
+        atomic_spans: Vec::new(),
     };
     let h_concurrent = admit_with_checkpoint_accounting(
         &mut worker.scheduler,
@@ -15932,6 +15936,7 @@ fn device_tiering_with_host_store_accounts_for_inbound_pages_and_promotes_prefix
             prompt_logprobs: false,
             growable_output: false,
             preserve_message_anchor: false,
+            atomic_spans: Vec::new(),
         })
         .unwrap();
     let init = worker.scheduler.plan().unwrap();
@@ -15975,6 +15980,7 @@ fn device_tiering_with_host_store_accounts_for_inbound_pages_and_promotes_prefix
             prompt_logprobs: false,
             growable_output: false,
             preserve_message_anchor: false,
+            atomic_spans: Vec::new(),
         })
         .unwrap();
     let init_b = worker.scheduler.plan().unwrap();
@@ -16044,6 +16050,7 @@ fn device_tiering_with_host_store_accounts_for_inbound_pages_and_promotes_prefix
         prompt_logprobs: false,
         growable_output: false,
         preserve_message_anchor: false,
+        atomic_spans: Vec::new(),
     };
     let mut restore_wait = RestoreWait::default();
     let mut row_latency = RowRestoreLatency::default();

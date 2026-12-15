@@ -13155,6 +13155,7 @@ fn open_reasoning_anchor_split_avoids_redundant_endpoint_and_tail_starvation() {
                 prompt_logprobs: false,
                 growable_output: false,
                 preserve_message_anchor: true,
+                atomic_spans: Vec::new(),
             })
             .unwrap();
 
@@ -13264,6 +13265,7 @@ fn open_reasoning_anchor_split_avoids_redundant_endpoint_and_tail_starvation() {
             prompt_logprobs: false,
             growable_output: false,
             preserve_message_anchor: true,
+            atomic_spans: Vec::new(),
         })
         .unwrap();
     initialize(&mut s, req);
@@ -13306,6 +13308,7 @@ fn coalescing_indivisible_tail_receives_full_surplus_without_inflating_multi_chu
             prompt_logprobs: false,
             growable_output: false,
             preserve_message_anchor: true,
+            atomic_spans: Vec::new(),
         })
         .unwrap();
     initialize(&mut s, req);
