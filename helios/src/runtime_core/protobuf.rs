@@ -1279,6 +1279,118 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "server")]
+    #[test]
+    fn pre_move_tag_11_glimmer_contract_is_refused_at_load() {
+        // Legacy Muse Glimmer cores encoded their image profile at ImageSettings tag 11 and
+        // FrontendContract.image_preparation = 11 with a Bracketed layout and span = None.
+        // Tag 11 is now AreaBudget; verify that decoding and validating such a contract refuses
+        // load rather than silently accepting it under AreaBudget.
+        #[derive(prost::Message)]
+        struct LegacyTag11GlimmerSettings {
+            #[prost(uint32, tag = "1")]
+            patch_size: u32,
+            #[prost(uint32, tag = "2")]
+            merge_size: u32,
+            #[prost(uint64, tag = "3")]
+            max_image_tokens: u64,
+            #[prost(float, repeated, tag = "4")]
+            image_mean: Vec<f32>,
+            #[prost(float, repeated, tag = "5")]
+            image_std: Vec<f32>,
+            #[prost(string, tag = "6")]
+            image_token: String,
+            #[prost(string, tag = "7")]
+            start_token: String,
+            #[prost(string, tag = "8")]
+            end_token: String,
+        }
+        #[derive(prost::Message)]
+        struct LegacyImageSettings {
+            #[prost(message, optional, tag = "11")]
+            glimmer: Option<LegacyTag11GlimmerSettings>,
+        }
+
+        let legacy_image_bytes = LegacyImageSettings {
+            glimmer: Some(LegacyTag11GlimmerSettings {
+                patch_size: 14,
+                merge_size: 2,
+                max_image_tokens: 4096,
+                image_mean: vec![0.5; 3],
+                image_std: vec![0.5; 3],
+                image_token: "<|patch|>".into(),
+                start_token: "<|image_start|>".into(),
+                end_token: "<|image_end|>".into(),
+            }),
+        }
+        .encode_to_vec();
+        assert_eq!(legacy_image_bytes[0], 0x5a);
+
+        let decoded_image = wire::ImageSettings::decode(legacy_image_bytes.as_slice()).unwrap();
+        let settings_wire = wire::FrontendSettings {
+            tokenizer: Some(wire::TokenizerSettings::default()),
+            image: Some(decoded_image),
+            eos_token_ids: vec![1],
+            ..Default::default()
+        };
+        let settings_json =
+            frontend_settings(wire::FrontendSettings::decode(settings_wire.encode_to_vec().as_slice()).unwrap())
+                .unwrap();
+        let frontend: crate::frontend::FrontendSettings = serde_json::from_value(settings_json).unwrap();
+        let image_settings = frontend.image.unwrap();
+
+        let contract_wire = wire::FrontendContract {
+            image_preparation: Some(11),
+            image_layout: Some(wire::ImageLayoutKind::BracketedImageLayout as i32),
+            image_tokens: Some(wire::ImageTokenLayout {
+                feature_token: 200092,
+                span: None,
+            }),
+            assistant_marker: "assistant".into(),
+            ..Default::default()
+        };
+        let decoded_contract =
+            wire::FrontendContract::decode(contract_wire.encode_to_vec().as_slice()).unwrap();
+        let frontend_contract: crate::model::contract::FrontendContract =
+            serde_json::from_value(serde_json::to_value(decoded_contract).unwrap()).unwrap();
+        assert_eq!(
+            frontend_contract.image_preparation,
+            Some(crate::model::contract::ImagePreparationKind::AreaBudget)
+        );
+        assert_eq!(
+            frontend_contract.image_layout,
+            Some(crate::model::contract::ImageLayoutKind::Bracketed)
+        );
+        assert!(frontend_contract.image_tokens.as_ref().unwrap().span.is_none());
+
+        let mut model = crate::frontend::test_support::model_config(crate::model::testing::metadata());
+        model.contract.vision = crate::model::VisionCapabilities {
+            feature_slots: 4,
+            features_per_request: 16384,
+            max_images: 4,
+            patches_per_feature: 4,
+            patch_capacities: vec![1024, 4096, 16384],
+            patch_features: 0,
+        };
+        model.contract.frontend = frontend_contract;
+
+        let limits = crate::frontend::images::ImageLimits {
+            patches_per_feature: model.contract.vision.patches_per_feature,
+            ..Default::default()
+        };
+        let load_result = crate::frontend::images::ImageProcessor::load(image_settings, limits)
+            .and_then(|mut processor| {
+                crate::server::validate_loaded_image_processor(&model, &mut processor, None)
+            });
+        let err = load_result
+            .expect_err("pre-move tag-11 Glimmer contract must be refused at load")
+            .to_string();
+        assert!(
+            err.contains("requires an image processor with envelope tokens"),
+            "unexpected refusal error: {err}"
+        );
+    }
+
     #[test]
     fn prompt_encoder_round_trip_preserves_explicit_image_token_and_rejects_unknown_encoder() {
         for encoder in [1, 2, 3] {
