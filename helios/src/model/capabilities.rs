@@ -656,6 +656,7 @@ mod tests {
                 image_tokens: None,
                 speech: None,
                 reasoning_effort: None,
+                block_end_marker: vec![],
             },
             core_parameters: vec![],
             iteration_bounds: Some(IterationBounds {
