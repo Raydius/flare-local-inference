@@ -1567,6 +1567,8 @@ impl Run {
             sleep_on_idle: None,
             sleep_on_idle_level: None,
             generation_defaults: None,
+            max_context_tokens: None,
+            chat_template: None,
             serving: ServingOptions {
                 deployment: None,
                 publisher_keys: Vec::new(),
