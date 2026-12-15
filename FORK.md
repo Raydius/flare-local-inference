@@ -58,12 +58,11 @@ base/current (tag → an upstream commit)
 
 - **`main`** — pristine mirror of `upstream/main`; only ever fast-forwarded
   (`scripts/fork/sync.sh`, `NO_PUSH=1` to skip pushing it to `origin`).
-- **`base/current`** — the upstream commit the stack sits on: `86018cf1`, upstream's `v0.7.3` tip
-  plus one commit ([PR #803](https://github.com/NVIDIA/hyperflare-inference/pull/803), RoCE device
-  and traffic-class selection per host). Each base move keeps the refs it replaced as
+- **`base/current`** — the upstream commit the stack sits on: `c9c0c364`, upstream's `v0.7.4` tip
+  plus 64 commits. Each base move keeps the refs it replaced as
   `backup/pre-rebase-<date>-*` tags. README's patch tables give each patch's verdict on this
   base, and [docs/TODO.md](docs/TODO.md) lists the checks a move did not run. The recipes
-  fork's `base/current` is `8ce927aa`.
+  fork's `base/current` is `58c86ad8`.
 - **Moving to a newer upstream:** follow [Moving to a newer upstream](#moving-to-a-newer-upstream).
 
 ### The recipes fork
