@@ -319,12 +319,12 @@ fabric. Orbit does not configure RoCE interfaces, routes, or firewalls.
   TCP probes. NIC transit routes are planned but not TCP-probed. `--roce-ring --write`
   saves only the order, not the relay mode, after whole-shape planning and direct-rail checks
   succeed. Use the same topology and relay options when serving. TCP
-  reachability does not qualify RDMA queue pairs or hardware forwarding (see [TODO.txt](TODO.txt)).
+  reachability does not qualify RDMA queue pairs or hardware forwarding (see [TODO.md](TODO.md)).
 - **Agent-managed preparation (`flare orbit prepare`, `PREPARE` frame 27):** Verifies uniform
   `[preparation] checkout` source identity across ranks, distributes an ephemeral `0600`
   32-byte token passed via `--checkpoint-token-file`, streams bounded logs, and tears down
   process groups cleanly on cancellation. Full multi-node GPU TP4 export and serving
-  qualification remains open (see [TODO.txt](TODO.txt)).
+  qualification remains open (see [TODO.md](TODO.md)).
 - **Declarative reconciliation (`flare orbit apply [--dry-run]`):** Matches running groups
   against saved `[[group]]` definitions using `GroupSpec::digest()` (`specs_match_for_digest`,
   `STATUS` `spec_digest` / `supports_spec_digest`), refuses mixed legacy fleets before
