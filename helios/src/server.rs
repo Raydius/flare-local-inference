@@ -7,6 +7,8 @@
 //! Native HTTP admission, bounded generation streams and direct graph scheduling.
 
 mod config;
+#[cfg(test)]
+pub(crate) use config::validate_loaded_image_processor;
 mod dashboard;
 pub(crate) mod diffusion_runtime;
 mod http;
