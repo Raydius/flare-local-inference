@@ -83,8 +83,9 @@ base/current (tag → an upstream recipes commit)
   tag or commit, upstream recipes has no release tags, so the target is the last upstream recipes
   commit dated before it.
 - **`deploy`** carries the fork's recipes and recipe changes. Its `pyproject.toml` names
-  `ignition` by the core fork's URL and one exact core commit, and FlashInfer by the fork's
-  revision; `uv.lock` records both. Upstream's own lock floats on core's `main`.
+  `ignition` by the core fork's URL and one exact core commit, and FlashInfer by an exact
+  revision; a tracked `uv.lock` records both. Upstream floats `ignition` and FlashInfer on
+  `main` and tracks no `uv.lock`.
 - **Scripts.** The recipes fork has no copy of `scripts/fork/`. Both scripts act on the
   repository of the working directory, so run core's from the recipes clone:
   `cd ~/dev/hyperflare-recipes && NO_PUSH=1 bash ~/dev/flare-local-inference/scripts/fork/sync.sh`,
@@ -191,8 +192,10 @@ most of an hour, and the owner has forbidden it on this host.
      `protoc-36.1/bin/protoc --proto_path=pb2-merge/src --python_out=pb2-merge/out runtime_core.proto`.
      Never merge the gencode by hand. Confirm the fork's field and enum numbers are still free in
      upstream's proto.
-   - Leave the FlashInfer source and `uv.lock` at upstream's through the replay. The pin is
-     selected afterwards, by running the fork's FlashInfer cases on upstream's revision.
+   - Drop per-commit `uv.lock` hunks through the replay and leave FlashInfer at upstream's
+     `main` source. The FlashInfer pin is selected afterwards, by running the fork's FlashInfer
+     cases on the FlashInfer `main` commit current at the core target, and `uv.lock` is written
+     once at the top (`git add -f uv.lock`).
    - When upstream moves documentation to the recipes repository in a commit after the split,
      take upstream's text in core, count the fork lines set aside in the conflict log, and port
      them to the recipes fork's document in one commit above its replayed stack.
