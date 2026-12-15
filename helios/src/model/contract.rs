@@ -1968,6 +1968,7 @@ mod tests {
                 rejected_tokens: vec![], position_dimensions: 0,
                 assistant_marker: String::new(),
                 message_end_markers: vec![], prefix_boundary: None, image_tokens: None,
+                block_end_marker: vec![],
             },
             core_parameters: vec![CoreParameter {
                 name: "guidance_scale".into(),
