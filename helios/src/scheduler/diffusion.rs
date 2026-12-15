@@ -3382,6 +3382,7 @@ mod tests {
                 reasoning_effort: None,
                 encode: None,
                 transcription: None,
+                block_end_marker: vec![],
             },
             core_parameters: vec![],
             iteration_bounds: Some(IterationBounds {
@@ -4675,6 +4676,7 @@ mod lifecycle_tests {
                 reasoning_effort: None,
                 encode: None,
                 transcription: None,
+                block_end_marker: vec![],
             },
             core_parameters: vec![],
             iteration_bounds: Some(IterationBounds {
@@ -5387,6 +5389,7 @@ mod omni_tests {
             growable_output: false,
             preserve_message_anchor: false,
             cache_write_policy: Default::default(),
+            atomic_spans: Vec::new(),
         }
     }
 
@@ -6049,6 +6052,7 @@ mod omni_tests {
                 reasoning_effort: None,
                 encode: None,
                 transcription: None,
+                block_end_marker: vec![],
             },
             core_parameters: vec![],
             iteration_bounds: Some(IterationBounds {
@@ -6635,6 +6639,7 @@ mod omni_tests {
                 reasoning_effort: None,
                 encode: None,
                 transcription: None,
+                block_end_marker: vec![],
             },
             core_parameters: vec![],
             iteration_bounds: Some(IterationBounds {

@@ -2942,6 +2942,7 @@ mod tests {
                 reasoning_effort: None,
                 encode: None,
                 transcription: None,
+                block_end_marker: vec![],
             },
             core_parameters: vec![CoreParameter {
                 name: "guidance_scale".into(),
