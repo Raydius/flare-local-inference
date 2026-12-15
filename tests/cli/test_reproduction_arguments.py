@@ -40,7 +40,9 @@ NOT_REPRODUCED = frozenset({
     # The parent's staging directory; a rebuilt command exports into the shared model cache instead.
     "--_export-destination",
     # The parent's scratch atom blobs; a rebuilt export stages and discards its own.
-    "--_lcm-atom-dir"})
+    "--_lcm-atom-dir",
+    # Ephemeral 0600 credential token file passed by Orbit prepare; secrets and host paths are never recorded.
+    "--checkpoint-token-file"})
 # Reproduced only for a multi-host plan, which a single-host test plan does not exercise.
 MULTI_HOST_ONLY = frozenset({"--ranks"})
 # Names the tensor-parallel sizes one unified export builds; the record documents one deployment and
