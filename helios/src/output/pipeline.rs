@@ -1823,6 +1823,7 @@ mod tests {
             speech: None,
             reasoning_effort: None,
             encode: None,
+            block_end_marker: vec![],
         };
         let config = OutputConfig {
             syntax,
@@ -1902,6 +1903,7 @@ mod tests {
             speech: None,
             reasoning_effort: None,
             encode: None,
+            block_end_marker: vec![],
         };
         // Neither `<multi_think>` nor `</multi_think>` is a single-token control.
         let config = OutputConfig {

@@ -413,7 +413,8 @@ impl PreparedImageInput {
             | Profile::DeepSeek4
             | Profile::DeepseekRowMajor(_)
             | Profile::Glm
-            | Profile::AreaBudget(_) => false,
+            | Profile::AreaBudget(_)
+            | Profile::MaxSidePatchMerge(_) => false,
         };
         let window_plan_ok = match self.processor.profile {
             Profile::WindowedPatch(_) => super::windowed_patch::matches_window_plan(
@@ -431,7 +432,8 @@ impl PreparedImageInput {
             | Profile::Radio
             | Profile::Glm
             | Profile::PaddedGrid
-            | Profile::AreaBudget(_) => {
+            | Profile::AreaBudget(_)
+            | Profile::MaxSidePatchMerge(_) => {
                 images.cu_window_seqlens.is_empty() && images.reverse_index.is_empty()
             }
         };
@@ -805,6 +807,16 @@ mod tests {
                 pooling_kernel_size: 3,
                 max_soft_tokens: 280,
             }),
+            ImageSettings::MaxSidePatchMerge(super::super::MaxSidePatchMergeImageSettings {
+                patch_size: 14,
+                spatial_merge_size: 2,
+                max_image_size: 1540,
+                image_mean: [0.48145466, 0.4578275, 0.40821073],
+                image_std: [0.26862954, 0.26130258, 0.27577711],
+                image_token: "[IMG]".into(),
+                image_break_token: "[IMG_BREAK]".into(),
+                image_end_token: "[IMG_END]".into(),
+            }),
             ImageSettings::WindowedPatch(WindowedPatchImageSettings {
                 max_image_tokens: 4096,
                 image_mean: [0.5; 3],
@@ -815,7 +827,7 @@ mod tests {
                 }),
             }),
         ];
-        let mut covered = [false; 12];
+        let mut covered = [false; 13];
         for variant in &settings {
             covered[match variant {
                 ImageSettings::Qwen(_) => 0,
@@ -830,6 +842,7 @@ mod tests {
                 ImageSettings::WindowedPatch(_) => 9,
                 ImageSettings::PaddedGrid {} => 10,
                 ImageSettings::AreaBudget(_) => 11,
+                ImageSettings::MaxSidePatchMerge(_) => 12,
             }] = true;
         }
         assert!(covered.iter().all(|c| *c));
@@ -840,6 +853,9 @@ mod tests {
         let patches_per_feature = match &settings {
             ImageSettings::AreaBudget(area_budget) => {
                 area_budget.pooling_kernel_size * area_budget.pooling_kernel_size
+            }
+            ImageSettings::MaxSidePatchMerge(cfg) => {
+                cfg.spatial_merge_size * cfg.spatial_merge_size
             }
             _ => 1,
         };
@@ -1011,6 +1027,7 @@ mod tests {
                 ImageSettings::WindowedPatch(_) => super::super::windowed_patch::FEATURES,
                 ImageSettings::PaddedGrid {} => super::super::padded_grid::FEATURES,
                 ImageSettings::AreaBudget(ref cfg) => 3 * cfg.patch_size * cfg.patch_size,
+                ImageSettings::MaxSidePatchMerge(ref cfg) => 3 * cfg.patch_size * cfg.patch_size,
                 ImageSettings::Deepseek4 {} | ImageSettings::DeepseekRowMajor(_)
                 | ImageSettings::Moonvit {} | ImageSettings::Step {} => 588,
             }, "{settings:?}");

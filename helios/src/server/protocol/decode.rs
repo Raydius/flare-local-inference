@@ -4515,6 +4515,7 @@ SOURCE: /[\s\S]+/
             speech: None,
             reasoning_effort: None,
             encode: None,
+            block_end_marker: vec![],
         };
         let delimiters =
             crate::model::reasoning_delimiter_tokens(&frontend, &config.contract.frontend)
