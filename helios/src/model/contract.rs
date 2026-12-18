@@ -1139,6 +1139,7 @@ impl PreparedContract {
             std::collections::HashMap::new();
         let mut saw_diffusion = false;
         let mut saw_audio_encode = false;
+        let mut saw_standalone_ar_audio_output = false;
         let mut bound_diffusion_parameters = std::collections::HashSet::new();
         self.frontend.validate_for(!self.has_text_output())?;
         if self.vision.enabled() != self.frontend.image_layout.is_some()
@@ -1366,6 +1367,7 @@ impl PreparedContract {
             }
             saw_diffusion |= is_diffusion_graph;
             saw_audio_encode |= is_audio_encode;
+            saw_standalone_ar_audio_output |= graph.has_standalone_ar_audio_output();
             if is_audio_encode {
                 if !self.audio_input.enabled() {
                     return Err("audio_encode graph requires enabled audio_input capacity".into());
@@ -1586,6 +1588,14 @@ impl PreparedContract {
         }
         if self.audio_input.enabled() && !saw_audio_encode {
             return Err("enabled audio_input capacity requires an audio_encode graph".into());
+        }
+        if self.frontend.speech.is_some()
+            && !self.audio_input.enabled()
+            && !saw_standalone_ar_audio_output
+        {
+            return Err(
+                "frontend.speech requires audio input or a standalone AR audio output".into(),
+            );
         }
         if !self.core_parameters.is_empty() {
             if diffusion_only {
