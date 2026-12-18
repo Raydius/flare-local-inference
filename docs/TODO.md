@@ -41,8 +41,8 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       `FrontendContract` field 11 for `SpeechFrontend` and `block_end_marker` moved to field 12)
       on `v0.7.6-r1` (preparation image `local/flare-ignition:0.7.6-r1`). The base move to
       upstream `b4f58df66` (`v0.7.6`) with recipes `5baddad9` and FlashInfer `5a4d39ed` ran no
-      export; `deploy` moves and `v0.7.6-r1` is tagged in both forks only after the operator
-      reports that the exported cores serve.
+      export; `deploy` is pushed and both forks carry the `v0.7.6-r1` tag (core `0bbcd0b84`,
+      recipes `fff8a318`).
 
 - [ ] Run the checks the move to upstream `b4f58df66` (`v0.7.6`) with recipes `5baddad9`
       (2026-12-17) did not run. Remove a line when its check passes on this base.
@@ -68,11 +68,11 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       structured-output serving with DFlash2 speculation is needed on Muse Glimmer.
 
 - [ ] Fix the two import errors in upstream code that the move carried unchanged, so the release
-      review sees a clean tree: `qualify/graph_execution.py:230` imports
+      review sees a clean tree: `qualify/graph_execution.py:237` imports
       `hyperflare_recipes.recipes.qwen38.gdn`, a module the recipes tree does not have, and
       `hyperflare_recipes/recipes/inkling2_parallax/recipe.py:25` imports `Speculation` from
       `ignition.declaration` in the fallback branch, where core exports `SpeculationParameters`
-      from `ignition.parameters`. Both files are upstream's own at recipes `8ce927aa` and read the
+      from `ignition.parameters`. Both files are upstream's own at recipes `5baddad9` and read the
       same way there and on the fork, so neither is a move regression.
 
 - [ ] Record the first `qwen38` export on this base against the pre-move figures. Upstream recipes
@@ -87,7 +87,7 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
 - [ ] Run the recipes fork's `tests/frontend/test_muse_glimmer.py::test_native_muse_glimmer_chat_matches_checkpoint`.
       It builds `helios/Cargo.toml` from the recipes repository's root, which holds no Helios,
       as upstream's native frontend tests there do — `tests/frontend/test_muse_spark.py` reads
-      `helios/Cargo.toml` from the recipes root (`8ce927aa:tests/frontend/test_muse_spark.py:27,150`)
+      `helios/Cargo.toml` from the recipes root (`5baddad9:tests/frontend/test_muse_spark.py:27,150`)
       — and both cases skipped in the move's CPU run for their missing pinned checkpoint assets.
       Remove when those tests locate the core's Helios crate and
       the Glimmer case passes against the checkpoint.
@@ -108,7 +108,7 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       Muse Spark and those tests pass.
 
 - [ ] Run FlashInfer's kernel-family GPU tests and the Gated DeltaNet operator GPU tests on
-      the locked upstream revision `de3a55e7`. Upstream #215 (`adb09a827`) accepts two value
+      the locked upstream revision `5a4d39ed`. Upstream #215 (`adb09a827`) accepts two value
       heads per key head, which Elephant-1 needs, and no GPU test has run on that revision at
       Elephant-1's geometry. On the earlier `d0301ec6` the family tests failed 13 of 1,250
       cases (the same 13 as on `675984cd`). Remove when both GPU suites run on the locked
@@ -151,22 +151,18 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
 - [ ] Reset the committed `0.5.0-r1` package versions in `flare-cli/Cargo.{toml,lock}`,
       `flare-winui/bridge/Cargo.{toml,lock}`, and `flare-winui/launcher/Cargo.{toml,lock}` back
       to `0.0.0`, and run `.github/workflows/container.yml` and `.github/workflows/release.yml`
-      on GitHub for `v0.7.3-r1` or the next revision tag. Both workflows passed all Linux
+      on GitHub for `v0.7.6-r1` or the next revision tag. Both workflows passed all Linux
       (x86_64 and arm64), Windows (x64 and arm64), image-check, and publication jobs on
       `v0.3.2-r1` and `v0.4.1-r1` (`v0.4.1-r1` published as Latest), `container.yml` passed on
       `v0.5.0-r1`, `release.yml` failed its `scripts/set_release_version.py --check 0.0.0` gate
       on `v0.5.0-r1` because `b95c00794` committed `0.5.0-r1` into those Cargo files, and
-      `v0.7.3-r1` has no recorded GitHub Actions run. Remove when `scripts/set_release_version.py
-      --check 0.0.0` passes on `deploy` and both workflows succeed on a current revision tag.
+      `v0.7.6-r1` (tag pushed 2026-12-18) has no recorded GitHub Actions run. Remove when
+      `scripts/set_release_version.py --check 0.0.0` passes on `deploy` and both workflows
+      succeed on a current revision tag.
 
 - [ ] Measure the peak memory of a cold build of the serving image (`docker build` of `Dockerfile`).
       The build of the tree stamped `0.4.1-r1` reused BuildKit's cached Cargo output and finished
       in about one minute, so it does not bound a build without that cache.
-
-- [ ] Run the GPU tests on upstream `86018cf1` with recipes `8ce927aa`. The move's step 9 suites ran
-      on that pair in CPU-only containers: core `pytest tests -q` skipped 494 tests and the recipes
-      fork's `pytest tests -q` skipped 4,689, no GPU test ran, and the tensor-parallel cases need
-      two GPUs.
 
 - [ ] Report FlashInfer's 13 failing tests for the kernel families `qwen38` prepares. On the pin
       `Raydius/flashinfer@d0301ec6` and on `675984cd`, run on an RTX 5060 Ti: nine
@@ -179,7 +175,7 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       them, or a pin passes them.
 
 - [ ] Load the published core `raydollete/Qwen3.8-Flash-Next-HyperFlare-A16-Abliterated-1M`,
-      exported with `v0.3.2-r2`, on the `v0.7.3-r1` serving image and serve a request. Every
+      exported with `v0.3.2-r2`, on the `v0.7.6-r1` serving image and serve a request. Every
       engine version must load cores of earlier versions; this pair has not been run.
 
 - [ ] Make `hub::tests::warm_download_repairs_corrupt_entry_from_signed_source` in the `flare`
