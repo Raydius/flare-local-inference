@@ -47,7 +47,7 @@ fn a_readmitted_request_keeps_its_generated_tokens_in_the_last_block() {
     let marker = config.contract.frontend.block_end_marker.clone();
     let positions = |tokens: usize| (0..tokens).map(|p| [p as i64; 3]).collect();
     // A prompt of five tokens was admitted with these spans and generated three more.
-    let admitted = PromptData { positions: positions(8), vision_token_indices: vec![], spans: vec![0..3, 3..5] };
+    let admitted = PromptData { positions: positions(8), vision_token_indices: vec![], spans: vec![0..3, 3..5], ..Default::default() };
     let history = [1, 7, 8, 2, 3, 4, 5, 6];
     assert_eq!(
         validate_prompt_data(&config, &history, &admitted).unwrap_err().to_string(),
@@ -75,6 +75,7 @@ fn block_end_marker_spans_are_scored_text_not_image_input() {
         positions: (0..5).map(|p| [p as i64; 3]).collect(),
         vision_token_indices: vec![],
         spans: vec![0..3, 3..5],
+        ..Default::default()
     };
     // Without a marker the spans are image spans and their positions carry no prompt target.
     assert!(is_image_input(&config, &data, 1));
@@ -101,6 +102,7 @@ fn a_readmitted_block_marked_request_validates_against_its_original_prompt() {
         positions: (0..8).map(|p| [p as i64; 3]).collect(),
         vision_token_indices: vec![],
         spans,
+        ..Default::default()
     };
     validate_continuation_prompt_data(&config, &history, &data, 5).unwrap();
     let admission = Admission {
@@ -129,6 +131,7 @@ fn prompt_spans_follow_the_declared_block_end_marker() {
         positions: (0..tokens).map(|p| [p as i64; 3]).collect(),
         vision_token_indices: vec![],
         spans,
+        ..Default::default()
     };
     validate_prompt_data(&config, &[1, 7, 8, 2, 3], &data(vec![0..3, 3..5], 5)).unwrap();
     validate_prompt_data(&config, &[1, 2, 3], &data(vec![], 3)).unwrap();
@@ -3780,6 +3783,7 @@ fn audio_encode_packing_rejects_scalar_packed_prefill_and_validates_prompt_data(
             prompt: vec![1; 32],
             message_boundaries: vec![],
             conditioning: vec![],
+            atomic_spans: vec![],
             max_new_tokens: 4,
             grammar_constrained: false,
             prompt_logprobs: false,
@@ -3794,6 +3798,7 @@ fn audio_encode_packing_rejects_scalar_packed_prefill_and_validates_prompt_data(
             prompt: vec![2; 32],
             message_boundaries: vec![],
             conditioning: vec![],
+            atomic_spans: vec![],
             max_new_tokens: 4,
             grammar_constrained: false,
             prompt_logprobs: false,
