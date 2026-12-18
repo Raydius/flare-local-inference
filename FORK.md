@@ -180,15 +180,15 @@ most of an hour, and the owner has forbidden it on this host.
      upstream renamed away.
    - Regenerate `ignition/preparation/runtime_core_pb2.py` from the merged
      `helios/proto/runtime_core.proto` with `protoc` from the protocolbuffers/protobuf release
-     `v36.1` (asset `protoc-36.1-linux-x86_64.zip`, `protoc --version` reports `libprotoc 36.1`):
+     `v36.2` (asset `protoc-36.2-linux-x86_64.zip`, `protoc --version` reports `libprotoc 36.2`):
      that release reproduces upstream's committed gencode byte for byte, and it is the generator
      every regeneration of this fork uses. Never pick protoc by the gencode header — it reads
-     `Protobuf Python Version: 7.36.1`, the Python runtime's version window, while the repository
-     pins a newer runtime (`protobuf>=7.36.2,<8`), which accepts the 7.36.1 gencode through
+     `Protobuf Python Version: 7.36.2`, the Python runtime's version window, matching the
+     repository's pinned runtime (`protobuf>=7.36.2,<8`) through
      `ValidateProtobufRuntimeVersion`. The exact invocation runs once per commit that changes the
      proto, with the merged proto alone in `pb2-merge/src`, and its output is copied over the
      committed file:
-     `protoc-36.1/bin/protoc --proto_path=pb2-merge/src --python_out=pb2-merge/out runtime_core.proto`.
+     `protoc-36.2/bin/protoc --proto_path=pb2-merge/src --python_out=pb2-merge/out runtime_core.proto`.
      Never merge the gencode by hand. Confirm the fork's field and enum numbers are still free in
      upstream's proto.
    - Drop per-commit `uv.lock` hunks through the replay and leave FlashInfer at upstream's
