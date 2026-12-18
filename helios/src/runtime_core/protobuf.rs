@@ -1391,6 +1391,96 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "server")]
+    #[test]
+    fn pre_move_tag_11_elephant1_contract_is_refused_at_load() {
+        // Pre-v0.7.5-r1 Elephant-1 cores encoded FrontendContract.block_end_marker at field 11
+        // (wire tag 0x5a, packed varints), which upstream now uses for SpeechFrontend speech = 11.
+        // Verify both Elephant-1's real `</state>\n\n` marker ([510, 2374, 29, 271]) and aliasable
+        // tag-11 payloads ([512, 271], [24, 1]) are refused at decode or contract validation,
+        // while field 12 (wire tag 0x62) round-trips cleanly.
+        #[derive(prost::Message)]
+        struct LegacyTag11FrontendContract {
+            #[prost(string, tag = "7")]
+            assistant_marker: String,
+            #[prost(uint32, repeated, packed = "true", tag = "11")]
+            block_end_marker: Vec<u32>,
+        }
+
+        let mut cfg =
+            crate::frontend::test_support::model_config(crate::model::testing::metadata());
+        cfg.contract.vocabulary = 4096;
+        cfg.contract.input_vocabulary = 4096;
+        let manifest = crate::model::testing::manifest(&cfg);
+
+        // 1. Real Elephant-1 marker `[510, 2374, 29, 271]` at tag 11 (0x5a): fails prost decode
+        // because 510 = 0xfe 0x03 carries invalid wire type 6 inside SpeechFrontend.
+        let real_legacy_bytes = LegacyTag11FrontendContract {
+            assistant_marker: "<assistant>".into(),
+            block_end_marker: vec![510, 2374, 29, 271],
+        }
+        .encode_to_vec();
+        assert!(
+            real_legacy_bytes.contains(&0x5a),
+            "legacy tag-11 block_end_marker must carry wire tag 0x5a"
+        );
+        assert!(
+            wire::FrontendContract::decode(real_legacy_bytes.as_slice()).is_err(),
+            "legacy tag-11 Elephant-1 real marker must fail protobuf decode under SpeechFrontend"
+        );
+
+        // 2. Aliasable tag-11 payloads `[512, 271]` (unknown field 64 varint) and `[24, 1]`
+        // (field 3 bool supports_instructions = true) decode into FrontendContract.speech = Some(_),
+        // and PreparedContract::validate must refuse them on non-audio cores.
+        for alias_marker in [vec![512, 271], vec![24, 1]] {
+            let alias_bytes = LegacyTag11FrontendContract {
+                assistant_marker: "<assistant>".into(),
+                block_end_marker: alias_marker.clone(),
+            }
+            .encode_to_vec();
+            assert!(
+                alias_bytes.contains(&0x5a),
+                "aliasable tag-11 payload {alias_marker:?} must carry wire tag 0x5a"
+            );
+            let decoded = wire::FrontendContract::decode(alias_bytes.as_slice())
+                .expect("aliasable tag-11 payload decodes into SpeechFrontend");
+            assert!(decoded.speech.is_some());
+            assert!(decoded.block_end_marker.is_empty());
+            let frontend: crate::model::contract::FrontendContract =
+                serde_json::from_value(serde_json::to_value(decoded).unwrap()).unwrap();
+            let mut legacy_contract = cfg.contract.clone();
+            legacy_contract.frontend = frontend;
+            let err = legacy_contract
+                .validate(&manifest)
+                .expect_err("aliasable tag-11 Elephant-1 core must be refused by PreparedContract::validate")
+                .to_string();
+            assert!(
+                err.contains("frontend.speech requires audio input or a standalone AR audio output"),
+                "unexpected refusal error for {alias_marker:?}: {err}"
+            );
+        }
+
+        // 3. Re-exported field-12 marker (wire tag 0x62) round-trips and validates cleanly.
+        let v075_wire = wire::FrontendContract {
+            assistant_marker: "<assistant>".into(),
+            block_end_marker: vec![510, 2374, 29, 271],
+            ..Default::default()
+        };
+        let v075_bytes = v075_wire.encode_to_vec();
+        assert!(
+            v075_bytes.contains(&0x62),
+            "field-12 block_end_marker must carry wire tag 0x62"
+        );
+        let decoded_v075 = wire::FrontendContract::decode(v075_bytes.as_slice()).unwrap();
+        assert!(decoded_v075.speech.is_none());
+        assert_eq!(decoded_v075.block_end_marker, vec![510, 2374, 29, 271]);
+        let frontend_v075: crate::model::contract::FrontendContract =
+            serde_json::from_value(serde_json::to_value(decoded_v075).unwrap()).unwrap();
+        let mut valid_contract = cfg.contract.clone();
+        valid_contract.frontend = frontend_v075;
+        valid_contract.validate(&manifest).unwrap();
+    }
+
     #[test]
     fn prompt_encoder_round_trip_preserves_explicit_image_token_and_rejects_unknown_encoder() {
         for encoder in [1, 2, 3] {
