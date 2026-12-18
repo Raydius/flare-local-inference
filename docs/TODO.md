@@ -35,25 +35,37 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       new base and the fixed-7 A/B of `qualify/results/dflash2-history-drafts/` reproduces.
 
 - [ ] Export and serve the operator's Qwen profile, Muse Glimmer (re-export required on
-      `v0.7.4-r1` because tag 11 moved to `AreaBudget` and Glimmer moved to PR #229
-      `WindowedPatch` tag 12) and Elephant-1 on `v0.7.4-r1` (preparation image
-      `local/flare-ignition:0.7.4-r1`). The base move to upstream `c9c0c364` with recipes
-      `58c86ad8` ran no export; `deploy` moves and `v0.7.4-r1` is tagged in both forks only after
-      the operator reports that the exported cores serve.
+      `v0.7.6-r1` because upstream `#1205` claimed tag 12 / layout 11 for `MaxSidePatchMerge` /
+      `RowBroken` and Glimmer moved to `WindowedPatch` tag 13 / `Windowed` layout 12) and
+      Elephant-1 (re-export required on `v0.7.6-r1` because upstream `#1140` claimed
+      `FrontendContract` field 11 for `SpeechFrontend` and `block_end_marker` moved to field 12)
+      on `v0.7.6-r1` (preparation image `local/flare-ignition:0.7.6-r1`). The base move to
+      upstream `b4f58df66` (`v0.7.6`) with recipes `5baddad9` and FlashInfer `5a4d39ed` ran no
+      export; `deploy` moves and `v0.7.6-r1` is tagged in both forks only after the operator
+      reports that the exported cores serve.
 
-- [ ] Run the checks the move to upstream `c9c0c364` with recipes `58c86ad8` (2026-12-15) did not
-      run. Remove a line when its check passes on this base.
+- [ ] Run the checks the move to upstream `b4f58df66` (`v0.7.6`) with recipes `5baddad9`
+      (2026-12-17) did not run. Remove a line when its check passes on this base.
       - GPU and tensor-parallel suites (`FLARE_RUN_CUDA_TESTS=1`, `FLARE_RUN_TP_CUDA_TESTS=1`),
         skipped because the move's gate runs in CPU-only containers.
-      - The 72 `#[ignore]`d Helios tests requiring a CUDA device, exported core, or unmounted
+      - The 115 `#[ignore]`d Helios tests requiring a CUDA device, exported core, or unmounted
         checkpoint snapshot, and the `muse_spark` template (403-gated on Hugging Face).
-      - The 271 `io_uring` `cargo test` IDs across `selene` (184), `selene-manager` (57), and
-        `helios` (30) that fail identically at baseline and gate (`Operation not permitted` under
+      - The 356 `io_uring` `cargo test` IDs across `selene` (189), `selene-manager` (127), and
+        `helios` (40) that fail identically at baseline and gate (`Operation not permitted` under
         default container seccomp).
       - Checkpoint-backed `elephant1` and `muse_glimmer_nvfp4` tests requiring mounted local
         snapshots (`FLARE_MUSE_GLIMMER_SNAPSHOT`) and a CUDA device.
       - GitHub Actions workflow runs for `.github/workflows/container.yml` and
-        `.github/workflows/release.yml` on tag `v0.7.4-r1`.
+        `.github/workflows/release.yml` on tag `v0.7.6-r1`.
+
+- [ ] Thread `flare run --max-context-tokens <N>` (`patch/03`) into `LoadOptions` before
+      `NativeModel::load_agreeing` (`flare-cli/src/main.rs:388,423,479-481`) so upstream `#1178`'s
+      default discrete `KvCacheExtend::Auto` floor sizes against the capped context instead of the
+      core's full prepared context (until then, pass `--kv-cache-extend off` when capping a 1M
+      core to avoid sizing host-RAM extension for the full 1M context).
+
+- [ ] Wire upstream `#345` async speculative `grammar_delivery` into `muse_glimmer_nvfp4` if
+      structured-output serving with DFlash2 speculation is needed on Muse Glimmer.
 
 - [ ] Fix the two import errors in upstream code that the move carried unchanged, so the release
       review sees a clean tree: `qualify/graph_execution.py:230` imports
