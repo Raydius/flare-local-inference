@@ -6,6 +6,18 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
 
 ## Open
 
+- [ ] Establish CUDA's stack-accounting contract for driver-provided `vprintf`
+      beyond caller ELF metadata, including printf followed by a trap and printf
+      returning to computation. Qualify primary and Green Context execution on
+      supported Windows/Linux drivers and architectures before treating its
+      exclusion in `runtime_core/stack_limit.rs` as a proven portable bound or
+      allowing automatic sizing to lower a printf-bearing core's recorded limit.
+
+- [ ] Extend `Execution.grammar_delivery` to multi-rank single-host TP and
+      multi-host RoCE topologies (removing the single-rank load-time rejection in
+      `helios/src/runtime_core/model.rs` and verifying multi-GPU mask delivery and
+      teardown on real TP hardware).
+
 - [ ] Run end-to-end `flare run <core> --prefix-cache-memory <size> --prefix-cache-disk <dir>`
       A/B startup timing checks against `main` under Linux THP `enabled=madvise,
       defrag=madvise` on fragmented and unfragmented memory, plus live RDMA
@@ -385,9 +397,29 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       the core rebuild command designed in runtime-core-design.md.
 
 - [ ] Run the host offload isolation measurements for the memory tier and the
-      composite store with qualify/host_cache_isolation.py. Every threshold in
-      prefix-cache-offload.md section 4 must hold before derived host-store
-      defaults are implemented.
+      composite store with `qualify/host_cache_isolation.py` in
+      `local-inference-lab/hyperflare-recipes`. Every threshold in
+      `prefix-cache-offload.md` section 4 must hold before enabling derived host
+      prefix-cache defaults (centralized `~/.cache/flare/prefix-cache`, discrete
+      single-host warm DRAM with 0 on unified/multi-host, `--lossless-kv-compression
+      auto`, bounded 15s-30s shutdown drain, and graceful degradation under tight
+      `--memory-limit`).
+
+- [ ] Qualify automatic embedding-table tiering (`--embedding-table-storage auto`),
+      copy-engine background batch sizing, adaptive MTP verification, and RoCE
+      ring/chain topology inference across Linux discrete, Windows WDDM, DGX/RTX
+      Spark unified memory, and multi-host ring/chain hardware before removing
+      the transitional hidden CLI overrides
+      (`--[no-]embedding-table-resident-scales`, `--no-embedding-table-prefetch`,
+      `--embedding-table-workers`, `--prefix-cache-background-batch-bytes`,
+      `--[no-]mtp-adaptive-verification`, `--roce-ring`, `--roce-chain`,
+      `--roce-proxy`, `--roce-hairpin`, `--roce-switch-only`).
+
+- [ ] Forward `[server] scheduler_policy`, `[models.<name>] served_model_name`,
+      and `[models.<name>] embedding_table_storage` from `config.toml` through
+      the desktop `flare` controller (`flare/src/settings.rs`,
+      `flare/src/controller.rs`); `flare run` already applies all three keys and
+      desktop `Configuration` already parses and validates them.
 
 - [ ] Add a fault-injection test across rank processes for sharded-store partial
       failure: when one rank fails a store, rank zero unlinks the other ranks'
@@ -590,9 +622,10 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       multi-host RoCE cluster.
 
 - [ ] Implement serving routes for `IMAGE_PREVIEW_RGB_U8`, `VIDEO_RGB_U8`, and
-      `AUDIO_PCM_F32`. Close each modality when implemented, covered by
-      scheduler/API and lifecycle tests, and the corresponding `designed, not
-      implemented` marker in helios/model-contract.md is removed.
+      standalone `AUDIO_PCM_F32` (without a co-emitted `VIDEO_NV12_U8` track).
+      Close each modality when implemented, covered by scheduler/API and
+      lifecycle tests, and the corresponding `designed, not implemented` marker
+      in helios/model-contract.md is removed.
 
 - [ ] Qualify zero-recapture VMM GPU sleep and wake (`/v1/sleep`, `/v1/wake_up`)
       for pure-diffusion runtimes (`ServingRuntime::Diffusion`) against a full
