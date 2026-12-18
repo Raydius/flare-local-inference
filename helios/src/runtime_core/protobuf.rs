@@ -1532,6 +1532,99 @@ mod tests {
 
     #[cfg(feature = "server")]
     #[test]
+    fn pre_move_tag_12_glimmer_contract_is_refused_at_load() {
+        // v0.7.4-r1 Muse Glimmer cores encoded WindowedPatchImageSettings at ImageSettings tag 12
+        // (wire tag 0x62), FrontendContract.image_preparation = 12, and image_layout = 11.
+        // Upstream v0.7.6 (#1205) claimed tag 12 / layout 11 for MaxSidePatchMerge / RowBroken.
+        // Verify both full v0.7.4-r1 WindowedPatch bytes (packed float field 2 colliding with
+        // varint spatial_merge_size) and minimal tag-12 payloads fail closed at decode or load.
+        #[derive(prost::Message)]
+        struct LegacyTag12Envelope {
+            #[prost(string, tag = "1")]
+            start_token: String,
+            #[prost(string, tag = "2")]
+            end_token: String,
+        }
+        #[derive(prost::Message)]
+        struct LegacyTag12WindowedPatch {
+            #[prost(uint64, tag = "1")]
+            max_image_tokens: u64,
+            #[prost(float, repeated, tag = "2")]
+            image_mean: Vec<f32>,
+            #[prost(float, repeated, tag = "3")]
+            image_std: Vec<f32>,
+            #[prost(message, optional, tag = "4")]
+            envelope: Option<LegacyTag12Envelope>,
+        }
+        #[derive(prost::Message)]
+        struct LegacyTag12ImageSettings {
+            #[prost(message, optional, tag = "12")]
+            windowed_patch: Option<LegacyTag12WindowedPatch>,
+        }
+
+        // 1. Real v0.7.4-r1 Muse Glimmer payload (with and without nested envelope): field 2 is
+        // packed floats (wire type 2), colliding with MaxSidePatchMergeImageSettings.spatial_merge_size
+        // (varint, wire type 0) so prost decode fails closed immediately.
+        for envelope in [
+            None,
+            Some(LegacyTag12Envelope {
+                start_token: "<|image_start|>".into(),
+                end_token: "<|image_end|>".into(),
+            }),
+        ] {
+            let legacy_bytes = LegacyTag12ImageSettings {
+                windowed_patch: Some(LegacyTag12WindowedPatch {
+                    max_image_tokens: 4096,
+                    image_mean: vec![0.5; 3],
+                    image_std: vec![0.5; 3],
+                    envelope,
+                }),
+            }
+            .encode_to_vec();
+            assert_eq!(legacy_bytes[0], 0x62);
+            assert!(
+                wire::ImageSettings::decode(legacy_bytes.as_slice()).is_err(),
+                "v0.7.4-r1 tag-12 WindowedPatch settings must fail protobuf decode under MaxSidePatchMerge"
+            );
+        }
+
+        // 2. Minimal tag-12 payload with only field 1 (max_image_tokens = 4096) aliases
+        // MaxSidePatchMerge.patch_size = 4096 with empty image_mean/image_std and zero
+        // spatial_merge_size; verify frontend_settings / ImageProcessor::load refuses it.
+        let minimal_bytes = LegacyTag12ImageSettings {
+            windowed_patch: Some(LegacyTag12WindowedPatch {
+                max_image_tokens: 4096,
+                image_mean: vec![],
+                image_std: vec![],
+                envelope: None,
+            }),
+        }
+        .encode_to_vec();
+        assert_eq!(minimal_bytes[0], 0x62);
+        let decoded_minimal = wire::ImageSettings::decode(minimal_bytes.as_slice()).unwrap();
+        let settings_wire = wire::FrontendSettings {
+            tokenizer: Some(wire::TokenizerSettings::default()),
+            image: Some(decoded_minimal),
+            eos_token_ids: vec![1],
+            ..Default::default()
+        };
+        let load_err = frontend_settings(settings_wire).and_then(|json| {
+            let frontend: crate::frontend::FrontendSettings =
+                serde_json::from_value(json).map_err(|e| crate::Error::from(e.to_string()))?;
+            crate::frontend::images::ImageProcessor::load(
+                frontend.image.unwrap(),
+                Default::default(),
+            )
+            .map(|_| ())
+        });
+        assert!(
+            load_err.is_err(),
+            "minimal aliasable tag-12 WindowedPatch payload must be refused at load"
+        );
+    }
+
+    #[cfg(feature = "server")]
+    #[test]
     fn pre_move_tag_11_elephant1_contract_is_refused_at_load() {
         // Pre-v0.7.5-r1 Elephant-1 cores encoded FrontendContract.block_end_marker at field 11
         // (wire tag 0x5a, packed varints), which upstream now uses for SpeechFrontend speech = 11.
