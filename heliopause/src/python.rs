@@ -1144,6 +1144,7 @@ mod binding_tests {
                     prefix_boundary: None,
                     image_tokens: None,
                     speech: None,
+                    block_end_marker: vec![],
                 },
                 core_parameters: vec![],
                 iteration_bounds: None,
