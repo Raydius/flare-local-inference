@@ -3727,6 +3727,7 @@ add_hunk: \"*** Add File: \" /(.+)/ LF (\"+\" /(.*)/ LF)+
             prefix_boundary: None,
             image_tokens: None,
             speech: None,
+            block_end_marker: vec![],
         };
         let delimiters =
             crate::model::reasoning_delimiter_tokens(&frontend, &config.contract.frontend)
