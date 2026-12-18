@@ -1235,6 +1235,7 @@ mod binding_tests {
                     reasoning_effort: None,
                     encode: None,
                     transcription: None,
+                    block_end_marker: vec![],
                 },
                 core_parameters: vec![],
                 iteration_bounds: None,
