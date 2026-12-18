@@ -2270,9 +2270,9 @@ mod tests {
             }),
         )
         .unwrap();
-        assert_eq!(contract.image_preparation, Some(12));
-        assert_eq!(contract.image_layout, Some(11));
-        assert!(contract.encode_to_vec().starts_with(&[0x18, 0x0c, 0x20, 0x0b]));
+        assert_eq!(contract.image_preparation, Some(13));
+        assert_eq!(contract.image_layout, Some(12));
+        assert!(contract.encode_to_vec().starts_with(&[0x18, 0x0d, 0x20, 0x0c]));
     }
     #[test]
     fn serving_contract_parser_preserves_speech_output_limits() {
