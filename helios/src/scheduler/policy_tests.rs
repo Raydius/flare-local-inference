@@ -5926,6 +5926,7 @@ fn normalizer_spec(token: u32, prompt: usize, boundaries: &[usize], output: u32)
         growable_output: true,
         preserve_message_anchor: !boundaries.is_empty(),
         cache_write_policy: Default::default(),
+        atomic_spans: Vec::new(),
     }
 }
 
@@ -6077,6 +6078,7 @@ fn mixed_chunk_normalizer(
             growable_output: false,
             preserve_message_anchor: true,
             cache_write_policy: Default::default(),
+            atomic_spans: Vec::new(),
         })
         .unwrap();
     initialize(&mut s, prompt);
@@ -6188,6 +6190,7 @@ fn mixed_normalizer_and_offers(
             growable_output: false,
             preserve_message_anchor: true,
             cache_write_policy: Default::default(),
+            atomic_spans: Vec::new(),
         })
         .unwrap();
     initialize(&mut s, prompt);
