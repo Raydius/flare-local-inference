@@ -41,6 +41,9 @@ NOT_REPRODUCED = frozenset({
     "--_export-destination",
     # The parent's scratch atom blobs; a rebuilt export stages and discards its own.
     "--_lcm-atom-dir",
+    # Internal parent-child IPC flags for unified export subprocesses; never recorded.
+    "--_rendezvous-fd",
+    "--_session-parent-pid",
     # Ephemeral 0600 credential token file passed by Orbit prepare; secrets and host paths are never recorded.
     "--checkpoint-token-file"})
 # Reproduced only for a multi-host plan, which a single-host test plan does not exercise.
