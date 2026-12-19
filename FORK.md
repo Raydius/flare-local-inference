@@ -236,9 +236,10 @@ most of an hour, and the owner has forbidden it on this host.
     exports and served checks; the agent preparing the move never starts an export, never
     creates or edits a console profile, and never picks which profiles to export. Move `deploy`
     and tag the release only after the operator reports that the exported cores serve.
-12. Record the move in `base/current`, the backup tags and README's patch tables, and list the
-    checks it did not run in [docs/TODO.md](docs/TODO.md). Write no other record of it in this
-    repository.
+12. Record the move in `base/current`, the backup tags, core `README.md`'s base-metadata table
+    and patch tables, and the recipes fork's `README.md` summary table and gate qualification
+    paragraph, and list the checks it did not run in [docs/TODO.md](docs/TODO.md). Write no
+    other record of it in this repository.
 
 ## Before writing a patch: which layer?
 
