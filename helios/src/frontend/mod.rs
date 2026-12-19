@@ -1175,6 +1175,7 @@ pub struct Frontend {
     vocabulary_bytes: std::sync::OnceLock<Result<vocabulary::VocabularyBytes>>,
     inline_system_messages: std::sync::OnceLock<bool>,
     json_template_support: std::sync::OnceLock<JsonTemplateSupport>,
+    enable_thinking_sensitive: std::sync::OnceLock<bool>,
     generation_prompt_prefix_invariant: std::sync::OnceLock<bool>,
     generation_prompt_prefix_invariant_overrides:
         std::sync::Mutex<Vec<(Vec<(String, Json)>, bool)>>,
@@ -1683,6 +1684,38 @@ impl Frontend {
                 }
             }
 
+            let suffix_differs = |probe_value: &Json, add_gen: bool| -> bool {
+                let mut base = base_context.clone();
+                base.insert("add_generation_prompt".into(), add_gen.into());
+                let mut with_rf = base.clone();
+                with_rf.insert("response_format".into(), probe_value.clone());
+                let suffix = |ctx: &Map<String, Json>| {
+                    template
+                        .render(ctx, &[])
+                        .ok()
+                        .and_then(|r| r.text.split_once(user_marker).map(|(_, tail)| tail.to_owned()))
+                };
+                for _ in 0..2 {
+                    let before = suffix(&base);
+                    let altered = suffix(&with_rf);
+                    let after = suffix(&base);
+                    if before.is_some() && before == after {
+                        return altered != before;
+                    }
+                }
+                true
+            };
+            let mut response_format_alters_suffix = false;
+            if response_format_json_schema {
+                response_format_alters_suffix |=
+                    suffix_differs(&rf_schema, false) || suffix_differs(&rf_schema, true);
+            }
+            if json_object && !response_format_alters_suffix {
+                let obj = Json::from("json_object");
+                response_format_alters_suffix |=
+                    suffix_differs(&obj, false) || suffix_differs(&obj, true);
+            }
+
             JsonTemplateSupport {
                 json_schema,
                 json_object,
@@ -1706,6 +1739,40 @@ impl Frontend {
     /// Whether a Jinja chat template natively reacts to `response_format = "json_object"`.
     pub fn renders_json_object_format(&self) -> bool {
         self.json_template_support().json_object
+    }
+
+    /// Whether a Jinja chat template natively reacts to `enable_thinking`.
+    pub fn renders_enable_thinking(&self) -> bool {
+        if self.prompt_encoder != PromptEncoder::Jinja {
+            return false;
+        }
+        *self.enable_thinking_sensitive.get_or_init(|| {
+            let template = self.template.as_ref().unwrap();
+            let mut base_context = self.defaults.clone();
+            base_context.insert(
+                "messages".into(),
+                serde_json::json!([{"role":"user","content":"Hello"}]),
+            );
+            base_context.insert("add_generation_prompt".into(), true.into());
+            base_context.insert("continue_final_message".into(), false.into());
+
+            let mut enabled = base_context.clone();
+            enabled.insert("enable_thinking".into(), true.into());
+            let mut disabled = base_context;
+            disabled.insert("enable_thinking".into(), false.into());
+
+            // Bracket the probe with baseline renders so a second-boundary tick in templates
+            // calling `strftime_now` cannot produce a false positive or false negative.
+            for _ in 0..2 {
+                let before = template.render(&enabled, &[]).ok().map(|r| r.text);
+                let without = template.render(&disabled, &[]).ok().map(|r| r.text);
+                let after = template.render(&enabled, &[]).ok().map(|r| r.text);
+                if before.is_some() && before == after {
+                    return without.is_some() && without != before;
+                }
+            }
+            false
+        })
     }
 
     /// Returns whether the prepared chat template's generation prompt remains an exact
@@ -2139,6 +2206,7 @@ impl Frontend {
             template_efforts: Default::default(),
             inline_system_messages: Default::default(),
             json_template_support: Default::default(),
+            enable_thinking_sensitive: Default::default(),
             generation_prompt_prefix_invariant: Default::default(),
             generation_prompt_prefix_invariant_overrides: Default::default(),
             tokenizer: Arc::new(tokenizer),
@@ -3953,6 +4021,7 @@ mod tests {
             template_efforts: Default::default(),
             inline_system_messages: Default::default(),
             json_template_support: Default::default(),
+            enable_thinking_sensitive: Default::default(),
             generation_prompt_prefix_invariant: Default::default(),
             generation_prompt_prefix_invariant_overrides: Default::default(),
             defaults: Map::new(),
@@ -4072,6 +4141,7 @@ mod tests {
                 template_efforts: Default::default(),
                 inline_system_messages: Default::default(),
                 json_template_support: Default::default(),
+                enable_thinking_sensitive: Default::default(),
                 generation_prompt_prefix_invariant: Default::default(),
                 generation_prompt_prefix_invariant_overrides: Default::default(),
                 defaults,
