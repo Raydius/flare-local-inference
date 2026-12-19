@@ -9912,6 +9912,7 @@ Threads:\t48
         let kv_plan = converge_host_kv_plan(
             &[core_plan],
             &[vram_budget],
+            &std::collections::HashSet::new(),
             HostKvPlanRequest {
                 extend: KvCacheExtend::Tokens(NonZeroU64::new(3_000_000).unwrap()),
                 initial_device_pages: init_dev,
@@ -10094,6 +10095,7 @@ Threads:\t48
         let err = converge_host_kv_plan(
             &[core_plan],
             &[vram_budget],
+            &std::collections::HashSet::new(),
             HostKvPlanRequest {
                 extend: KvCacheExtend::Tokens(NonZeroU64::new(3_000_000).unwrap()),
                 initial_device_pages: init_dev,
