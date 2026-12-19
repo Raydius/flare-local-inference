@@ -40,9 +40,10 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       Elephant-1 (re-export required since `v0.7.6-r1` because upstream `#1140` claimed
       `FrontendContract` field 11 for `SpeechFrontend` and `block_end_marker` moved to field 12)
       on `v0.7.7-r2` (preparation image `local/flare-ignition:0.7.7-r2`). Neither the move to
-      upstream `b4f58df66` (`v0.7.6`, 2026-12-17) nor the move to upstream `e6ec8ebc0` (`v0.7.7`
-      plus one commit, 2026-12-18) ran an export; the 2026-12-18 move waits on the operator's
-      served report before `deploy` moves and `v0.7.7-r2` is tagged.
+      upstream `b4f58df66` (`v0.7.6`, 2026-12-17) nor the retargeted move to upstream
+      `e6ec8ebc0` (`v0.7.7` plus five commits, 2026-12-19) ran a fresh export; live serving
+      on `local/flare-ignition:0.7.7-r2` verified backward-compatible loading and completions
+      for existing Qwen package `gb202-tp1-202612180945`.
 
 - [ ] Run the checks the move to upstream `b4f58df66` (`v0.7.6`) with recipes `5baddad9`
       (2026-12-17) did not run. Remove a line when its check passes on this base.
@@ -58,21 +59,25 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       - GitHub Actions workflow runs for `.github/workflows/container.yml` and
         `.github/workflows/release.yml` on tag `v0.7.6-r1`.
 
-- [ ] Run the checks the move to upstream `e6ec8ebc0` with recipes `e9c79ae37` (2026-12-18)
-      did not run. Remove a line when its check passes on this base.
+- [ ] Run the checks the move to upstream `e6ec8ebc0` (`v0.7.7` plus five commits) with recipes
+      `e9c79ae37` (2026-12-19, gated pair `e74948131` / `3c1ce21b7`) did not run. Remove a line
+      when its check passes on this base.
       - GPU and tensor-parallel suites (`FLARE_RUN_CUDA_TESTS=1`, `FLARE_RUN_TP_CUDA_TESTS=1`),
         skipped because the move's gate runs in CPU-only containers.
       - The `#[ignore]`d Helios tests requiring a CUDA device, exported core, or unmounted
-        checkpoint snapshot (74 ignored at gate, 73 at baseline), and the `muse_spark`,
-        `kimi3`, and `kimi31` templates, which neither tree fetched in the unauthenticated
-        container environment (the gate downloaded 9 of its 12 fixtures, the baseline 7 of 10).
-      - The `cargo test` IDs that fail identically at baseline and gate: `selene` (187 ids),
-        `selene-manager` (57), `helios` (41), and `flare-cli` (1,
+        checkpoint snapshot (75 ignored at gate, 74 at baseline), and the gated `muse_spark`
+        template (401 Unauthorized in the unauthenticated container environment; the gate
+        downloaded 12 template files and the baseline downloaded 10).
+      - The `cargo test` IDs failing under the container environment: `selene` (194 ids at both
+        baseline and gate), `selene-manager` (57 at baseline, 58 at gate where the single extra
+        ID `disk::tests::recover_releases_namespace_directory_flock_while_extents_remain_held`
+        passed 1/1 on targeted rerun), `helios` (41 at both), and `flare-cli` (1 at both,
         `distribution::cache_tests::unreadable_marker_directory_still_serves_the_verified_rank`),
-        plus the 7 `tests/preparation` pytest ids in each core tree (diffusion export, export
-        transfer, forward compile options) and the 5 recipe pytest ids that fail identically at
-        baseline and gate (baseline 6; `test_pyproject_tracks_upstream_main_exact_pins_linux_cublas`
-        passes on the fork).
+        plus the core `tests/preparation` pytest IDs (5 at baseline, 7 at gate — the 2 extra
+        `test_forward_compile_options.py` failures are live host `MemAvailable` < 8,192 MiB
+        headroom errors in untouched upstream code while the serving container ran) and the 8
+        recipe pytest IDs failing identically at baseline and gate (baseline 9;
+        `test_pyproject_tracks_upstream_main_and_exact_pins_linux_cublas` passes on the fork).
       - Checkpoint-backed `elephant1` and `muse_glimmer_nvfp4` tests requiring mounted local
         snapshots (`FLARE_MUSE_GLIMMER_SNAPSHOT`) and a CUDA device.
       - GitHub Actions workflow runs for `.github/workflows/container.yml` and
@@ -798,14 +803,14 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
         an unmarked retained allocation exports unchecked.
       - `persistent_empty` falls back to a plain `torch.empty_strided` outside a core-storage
         context (`ignition/preparation/persistent.py:208`) — the path the recipes fork's
-        `pack_body_nvfp4` takes (`hyperflare_recipes/components/weights.py:880`).
+        `pack_body_nvfp4` takes (`hyperflare_recipes/components/weights.py:1061`).
       - `record_numeric_tensor` no-ops without a `NumericStorage` context
         (`ignition/preparation/tensor_metadata.py:113`), classifying declared bytes opaque
         instead of raising; the unbounded-interval catalog bails at a 65,536 span
         (`ignition/preparation/tensor_metadata.py:66`), so every fork NVFP4 tensor must appear
         in the declared views.
       - The fork's `Windowed` layout must pass the `device_window` threading; a construction
-        omitting it falls back to the default window (`heliopause/src/allocator.rs:28-31`).
+        omitting it falls back to the default window (`heliopause/src/allocator.rs:63-68`).
       - Glimmer 1.5 work should pass upstream `#529`'s `weight_pack` (or route through
         `prepare_experts_weights`) at `hyperflare_recipes/recipes/muse_spark/decoder.py:105`
         and confirm the vision allocators always carry `buffers`
