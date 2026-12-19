@@ -54,7 +54,7 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       - The 356 `io_uring` `cargo test` IDs across `selene` (189), `selene-manager` (127), and
         `helios` (40) that fail identically at baseline and gate (`Operation not permitted` under
         default container seccomp).
-      - Checkpoint-backed `elephant1` and `muse_glimmer_nvfp4` tests requiring mounted local
+      - Checkpoint-backed `elephant1` and `muse_glimmer_1_5_nvfp4` tests requiring mounted local
         snapshots (`FLARE_MUSE_GLIMMER_SNAPSHOT`) and a CUDA device.
       - GitHub Actions workflow runs for `.github/workflows/container.yml` and
         `.github/workflows/release.yml` on tag `v0.7.6-r1`.
@@ -78,7 +78,7 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
         headroom errors in untouched upstream code while the serving container ran) and the 8
         recipe pytest IDs failing identically at baseline and gate (baseline 9;
         `test_pyproject_tracks_upstream_main_and_exact_pins_linux_cublas` passes on the fork).
-      - Checkpoint-backed `elephant1` and `muse_glimmer_nvfp4` tests requiring mounted local
+      - Checkpoint-backed `elephant1` and `muse_glimmer_1_5_nvfp4` tests requiring mounted local
         snapshots (`FLARE_MUSE_GLIMMER_SNAPSHOT`) and a CUDA device.
       - GitHub Actions workflow runs for `.github/workflows/container.yml` and
         `.github/workflows/release.yml` on tag `v0.7.7-r2`.
@@ -88,9 +88,6 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       default discrete `KvCacheExtend::Auto` floor sizes against the capped context instead of the
       core's full prepared context (until then, pass `--kv-cache-extend off` when capping a 1M
       core to avoid sizing host-RAM extension for the full 1M context).
-
-- [ ] Wire upstream `#345` async speculative `grammar_delivery` into `muse_glimmer_nvfp4` if
-      structured-output serving with DFlash2 speculation is needed on Muse Glimmer.
 
 - [ ] Fix the two import errors in upstream code that the move carried unchanged, so the release
       review sees a clean tree: `qualify/graph_execution.py:237` imports
@@ -811,8 +808,8 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
         in the declared views.
       - The fork's `Windowed` layout must pass the `device_window` threading; a construction
         omitting it falls back to the default window (`heliopause/src/allocator.rs:63-68`).
-      - Glimmer 1.5 work should pass upstream `#529`'s `weight_pack` (or route through
-        `prepare_experts_weights`) at `hyperflare_recipes/recipes/muse_spark/decoder.py:105`
-        and confirm the vision allocators always carry `buffers`
-        (`hyperflare_recipes/recipes/muse_glimmer_nvfp4/vision.py:64,94`).
-      Remove when the operator's Glimmer-family export exercises these on this base.
+      - Muse Glimmer 1.5 (`muse_glimmer_1_5_nvfp4`) declares `@weight_container` on
+        `LayerWeights`, `ModelWeights`, and `VisionWeights`, records numeric metadata on
+        dequantized embeddings and quantized projection biases, and allocates vision scratch
+        through pooled `buffers` (`hyperflare_recipes/recipes/muse_glimmer_1_5_nvfp4/vision.py`).
+      Remove when the operator's Muse Glimmer 1.5 export exercises these checks on this base.

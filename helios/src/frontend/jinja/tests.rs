@@ -702,6 +702,8 @@ fn builtins_keep_provenance_over_mixed_operands() {
         ("({d}).items()|first|join", true),
         ("dict(a={m}).a", true),
         ("namespace(a={m}).a", true),
+        ("{m}|replace('x', 'y')", true),
+        ("({m}).replace('x', 'y')", true),
     ];
     for (expression, control) in exact {
         let rendered = render(expression, "r");
@@ -721,11 +723,9 @@ fn builtins_keep_provenance_over_mixed_operands() {
         "{m}|upper",
         "{m}|lower",
         "{m}|capitalize",
-        "{m}|replace('x', 'y')",
         "({m}).upper()",
         "({m}).lower()",
         "({m}).capitalize()",
-        "({m}).replace('x', 'y')",
         "{l}|string",
         "{l}|tojson",
         "{m}|tojson",

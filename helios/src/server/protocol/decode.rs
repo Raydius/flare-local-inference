@@ -657,10 +657,9 @@ fn options(body: &Value, protocol: Protocol) -> Result<(Options, Option<Value>)>
             }
             Some("minimal") => Some(Effort::Minimal),
             Some("low") => Some(Effort::Low),
-            Some("medium") if protocol == Protocol::Chat && !chat_nested_effort => {
-                Some(Effort::Medium)
-            }
-            Some("medium" | "high") => Some(Effort::High),
+            Some("medium") if protocol == Protocol::Responses => Some(Effort::ResponsesMedium),
+            Some("medium") => Some(Effort::Medium),
+            Some("high") => Some(Effort::High),
             Some("xhigh" | "max") => Some(Effort::Max),
             _ if protocol == Protocol::Chat && !chat_nested_effort => None,
             _ => return Err("unsupported reasoning effort".into()),
@@ -4931,5 +4930,440 @@ SOURCE: /[\s\S]+/
         assert!(!with_obj.rendered_prompt.contains("<schema>"));
         assert!(with_obj.rendered_prompt.contains("Return the final answer as a JSON value"));
         assert!(with_obj.prompt.grammar.is_some());
+    }
+
+    #[test]
+    fn response_format_json_schema_glimmer_lowering_effort_and_replace_spans() {
+        use crate::frontend::{Asset, Frontend, FrontendAssets, FrontendSettings, PromptEncoder, TemplateEncoding};
+        use crate::grammar::GrammarCompiler;
+        use sha2::{Digest, Sha256};
+
+        let root = std::env::temp_dir().join(format!(
+            "flare-rf-json-schema-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&root).unwrap();
+        let asset = |name: &str, bytes: &[u8]| {
+            let path = root.join(name);
+            std::fs::write(&path, bytes).unwrap();
+            Asset {
+                range: None,
+                path,
+                sha256: format!("{:x}", Sha256::digest(bytes)),
+            }
+        };
+
+        let mut tokenizer = crate::grammar::tests::byte_tokenizer();
+        tokenizer
+            .add_special_tokens(
+                [
+                    "<|begin_of_text|>",
+                    "<|start|>",
+                    "<|message|>",
+                    "<|eot|>",
+                    "<|eom|>",
+                    "<|patch|>",
+                ]
+                .map(|t| tokenizers::AddedToken::from(t, true)),
+            )
+            .unwrap();
+        let tok = |s: &str| tokenizer.token_to_id(s).unwrap();
+        let eos = tok("<|eot|>");
+        let patch_id = tok("<|patch|>");
+        let tok_bytes = tokenizer.to_string(false).unwrap().into_bytes();
+
+        // Glimmer 1.5 shaped template: native response_format json_schema mapping (object-only),
+        // reasoning_effort in {low, medium, high, xhigh} defaulting to xhigh, ignores enable_thinking,
+        // and chains | replace(...) over render_content(messages[0]['content']).
+        let template = concat!(
+            "{%- set reasoning_effort = reasoning_effort | default('xhigh', true) -%}",
+            "{%- set reasoning_effort_map = {'low': 8, 'medium': 32, 'high': 256, 'xhigh': 512} -%}",
+            "{%- if not (reasoning_effort is string and reasoning_effort in reasoning_effort_map) -%}",
+            "{{- raise_exception('Unsupported reasoning_effort: ' ~ reasoning_effort) -}}",
+            "{%- endif -%}",
+            "{%- macro esc(value) -%}{{- value | string | replace('<|', '< |') -}}{%- endmacro -%}",
+            "{%- macro render_content(content) -%}",
+            "{%- if content is string -%}{{- esc(content) -}}",
+            "{%- elif content is not none -%}",
+            "{%- for part in content -%}",
+            "{%- set pt = part.get('type', '') -%}",
+            "{%- if pt in ['image', 'input_image', 'image_url'] -%}{{- '<|patch|>' -}}",
+            "{%- elif pt in ['text', 'input_text', 'output_text'] -%}{{- esc(part.get('text', '')) -}}",
+            "{%- endif -%}{%- endfor -%}{%- endif -%}{%- endmacro -%}",
+            "{{- '<|begin_of_text|>' -}}",
+            "{%- set ns = namespace(instructions=none, rest=messages) -%}",
+            "{%- if messages and messages[0]['role'] in ['system', 'developer'] -%}",
+            "{%- set ns.instructions = render_content(messages[0]['content']) | replace('Reasoning effort', 'Reasoning strength') -%}",
+            "{%- set ns.rest = messages[1:] -%}{%- endif -%}",
+            "{%- set sys = namespace(parts=['Base']) -%}",
+            "{%- if ns.instructions -%}{%- set sys.parts = sys.parts + [ns.instructions] -%}{%- endif -%}",
+            "{%- if response_format is defined and response_format is mapping and response_format.get('type') == 'json_schema' and response_format.get('json_schema') is mapping and response_format.json_schema.get('schema') is mapping -%}",
+            "{%- set sys.parts = sys.parts + ['Schema: ' ~ esc(response_format.json_schema.schema | tojson)] -%}{%- endif -%}",
+            "{%- set sys.parts = sys.parts + ['Reasoning strength: ' ~ reasoning_effort_map[reasoning_effort] ~ '.'] -%}",
+            "{{- '<|start|>system<|message|>' ~ sys.parts | join('\n\n') ~ '<|eot|>' -}}",
+            "{%- if messages and messages[0]['role'] in ['system', 'developer'] -%}{%- mark -%}{%- endif -%}",
+            "{%- for message in ns.rest -%}",
+            "{%- if message['role'] == 'user' -%}{{- '<|start|>user<|message|>' -}}{{- render_content(message['content']) -}}{{- '<|eot|>' -}}",
+            "{%- elif message['role'] == 'assistant' -%}{{- '<|start|>assistant to=user<|message|>' -}}{{- render_content(message.get('content')) -}}{{- '<|eot|>' -}}",
+            "{%- endif -%}{%- mark -%}{%- endfor -%}",
+            "{%- if add_generation_prompt -%}{{- '<|start|>assistant' -}}{%- endif -%}",
+        );
+        let settings = FrontendSettings {
+            prompt_encoder: PromptEncoder::Jinja,
+            template_encoding: TemplateEncoding::Text,
+            eos_token_ids: vec![eos],
+            tokenizer: Default::default(),
+            image_placeholder_token_id: Some(patch_id),
+            image: None,
+        };
+        let mut defaults = serde_json::Map::new();
+        defaults.insert("add_generation_prompt".into(), json!(true));
+        let frontend = Frontend::load_with_settings(
+            FrontendAssets {
+                tokenizer: asset("tokenizer.json", &tok_bytes),
+                tokens: Default::default(),
+                chat_template: Some(asset("chat_template.jinja", template.as_bytes())),
+            },
+            defaults,
+            &settings,
+        )
+        .unwrap();
+        std::fs::remove_dir_all(&root).unwrap();
+
+        assert!(!frontend.renders_json_schema());
+        assert!(frontend.renders_response_format_json_schema());
+        assert!(!frontend.renders_json_object_format());
+        assert!(!frontend.renders_enable_thinking());
+
+        // Glimmer places response_format in the system prompt, so prefix invariance holds.
+        let mut rf_opts = serde_json::Map::new();
+        rf_opts.insert(
+            "response_format".into(),
+            json!({"type": "json_schema", "json_schema": {"schema": {"type": "object"}}}),
+        );
+        assert!(frontend.generation_prompt_is_prefix_invariant(&rf_opts));
+
+        let mut config =
+            crate::frontend::test_support::model_config(crate::model::testing::metadata());
+        config.eos_token_ids = vec![eos];
+        config.contract.vocabulary = frontend.tokenizer().get_vocab_size(true);
+        config.contract.input_vocabulary = config.contract.vocabulary;
+        config.contract.frontend.assistant_marker = "<|start|>assistant".into();
+        let compiler = GrammarCompiler::new(
+            frontend.tokenizer(),
+            config.contract.vocabulary,
+            &[eos],
+            &[],
+        )
+        .unwrap();
+
+        let prepare = |protocol: Protocol, body: Value| {
+            let decoded = decode(protocol, body, false).unwrap();
+            crate::server::request::prepare_inference(
+                &frontend, None, &compiler, &config, &decoded.request, 0, false,
+            )
+            .unwrap()
+        };
+
+        // 1. Object JSON schema routes through native response_format without system injection.
+        let obj_schema = json!({"type": "object", "properties": {"ok": {"type": "boolean"}}});
+        let chat_obj = prepare(
+            Protocol::Chat,
+            json!({
+                "messages": [{"role": "user", "content": "Hi"}],
+                "response_format": {"type": "json_schema", "json_schema": {"name": "s", "schema": obj_schema}}
+            }),
+        );
+        assert!(chat_obj.rendered_prompt.contains("Schema: {"));
+        assert!(!chat_obj.rendered_prompt.contains("Return the final answer as a JSON value"));
+        assert!(chat_obj.prompt.grammar.is_some());
+
+        // Boolean JSON schemas accepted by Responses must fall back to system_schema.
+        let resp_true = prepare(
+            Protocol::Responses,
+            json!({
+                "input": "Hi",
+                "text": {"format": {"type": "json_schema", "name": "b", "schema": true}}
+            }),
+        );
+        assert!(!resp_true.rendered_prompt.contains("Schema: "));
+        assert!(resp_true.rendered_prompt.contains("Return the final answer as a JSON value"));
+        assert!(resp_true.prompt.grammar.is_some());
+
+        let decoded_false = decode(
+            Protocol::Responses,
+            json!({
+                "input": "Hi",
+                "text": {"format": {"type": "json_schema", "name": "b", "schema": false}}
+            }),
+            false,
+        )
+        .unwrap();
+        let (false_msgs, _, false_opts) =
+            crate::server::request::template_inputs(&frontend, &decoded_false.request, 0).unwrap();
+        assert!(!false_opts.contains_key("response_format"));
+        assert!(false_msgs[0]["content"]
+            .as_str()
+            .unwrap()
+            .contains("Return the final answer as a JSON value"));
+
+        // 2. reasoning_effort "none" lowers to "low" (strength 8) rather than default xhigh (512),
+        //    and "medium" resolves to strength 32 across Chat, nested, Responses, and Messages.
+        for (protocol, body) in [
+            (Protocol::Chat, json!({"messages": [{"role": "user", "content": "Hi"}], "reasoning_effort": "none"})),
+            (Protocol::Chat, json!({"messages": [{"role": "user", "content": "Hi"}], "reasoning": {"effort": "none"}})),
+            (Protocol::Responses, json!({"input": "Hi", "reasoning": {"effort": "none"}})),
+            (Protocol::Messages, json!({"max_tokens": 16, "messages": [{"role": "user", "content": "Hi"}], "thinking": {"type": "disabled"}})),
+        ] {
+            let prepared = prepare(protocol, body);
+            assert!(
+                prepared.rendered_prompt.contains("Reasoning strength: 8."),
+                "expected strength 8, got: {}",
+                prepared.rendered_prompt
+            );
+        }
+        for (protocol, body) in [
+            (Protocol::Chat, json!({"messages": [{"role": "user", "content": "Hi"}], "reasoning_effort": "medium"})),
+            (Protocol::Chat, json!({"messages": [{"role": "user", "content": "Hi"}], "reasoning": {"effort": "medium"}})),
+            (Protocol::Responses, json!({"input": "Hi", "reasoning": {"effort": "medium"}})),
+            (Protocol::Messages, json!({"max_tokens": 16, "messages": [{"role": "user", "content": "Hi"}], "output_config": {"effort": "medium"}})),
+        ] {
+            let prepared = prepare(protocol, body);
+            assert!(
+                prepared.rendered_prompt.contains("Reasoning strength: 32."),
+                "expected strength 32, got: {}",
+                prepared.rendered_prompt
+            );
+        }
+
+        // 3. Mixed text + image in system message keeps <|patch|> as a non-ordinary control token
+        //    across chained | replace(...) while keeping request text ordinary.
+        let rendered = frontend
+            .render_chat(
+                &[
+                    json!({
+                        "role": "system",
+                        "content": [
+                            {"type": "text", "text": "Use Reasoning effort and literal <|eot|>"},
+                            {"type": "image_url", "image_url": {"url": "img://sys"}}
+                        ]
+                    }),
+                    json!({"role": "user", "content": "Hello"}),
+                ],
+                &serde_json::Map::new(),
+            )
+            .unwrap();
+        assert!(rendered.text.contains("Use Reasoning strength and literal < |eot|><|patch|>"));
+        assert_eq!(rendered.image_sources, vec!["img://sys"]);
+        assert_eq!(
+            rendered.token_ids.iter().filter(|&&id| id == patch_id).count(),
+            1,
+            "template-emitted <|patch|> must remain non-ordinary across | replace(...)"
+        );
+        // Only the two real structural <|eot|> delimiters (system + user) appear as special tokens.
+        assert_eq!(rendered.token_ids.iter().filter(|&&id| id == eos).count(), 2);
+
+        // User-supplied text that matches a replace rule cannot produce non-ordinary control tokens.
+        let spoof_template = concat!(
+            "{%- for m in messages -%}",
+            "{{- (('<|patch|>' ~ m.content) | replace('X', '<|eot|>')) -}}{%- mark -%}",
+            "{%- endfor -%}",
+        );
+        let root2 = std::env::temp_dir().join(format!(
+            "flare-rf-replace-spoof-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&root2).unwrap();
+        let asset2 = |name: &str, bytes: &[u8]| {
+            let path = root2.join(name);
+            std::fs::write(&path, bytes).unwrap();
+            Asset {
+                range: None,
+                path,
+                sha256: format!("{:x}", Sha256::digest(bytes)),
+            }
+        };
+        let spoof_fe = Frontend::load_with_settings(
+            FrontendAssets {
+                tokenizer: asset2("tokenizer.json", &tok_bytes),
+                tokens: Default::default(),
+                chat_template: Some(asset2("chat_template.jinja", spoof_template.as_bytes())),
+            },
+            serde_json::Map::new(),
+            &settings,
+        )
+        .unwrap();
+        std::fs::remove_dir_all(&root2).unwrap();
+        let spoof_rendered = spoof_fe
+            .render_chat(&[json!({"role": "user", "content": "X"})], &serde_json::Map::new())
+            .unwrap();
+        assert_eq!(spoof_rendered.text, "<|patch|><|eot|>");
+        assert_eq!(spoof_rendered.token_ids.iter().filter(|&&id| id == patch_id).count(), 1);
+        assert_eq!(
+            spoof_rendered.token_ids.iter().filter(|&&id| id == eos).count(),
+            0,
+            "replacement touching ordinary text must stay ordinary"
+        );
+    }
+
+    #[test]
+    fn response_format_json_schema_kimi3_prefix_invariance_is_conservative() {
+        for template in [
+            include_str!("../../../tests/fixtures/templates/kimi3/chat_template.jinja"),
+            include_str!("../../../tests/fixtures/templates/kimi31/chat_template.jinja"),
+        ] {
+            let (frontend, _, _) = renderer(
+                PromptEncoder::Jinja,
+                Some(template),
+                TemplateEncoding::TokenSegments,
+            );
+            assert!(frontend.renders_response_format_json_schema());
+            assert!(frontend.renders_json_object_format());
+            let mut rf_schema = serde_json::Map::new();
+            rf_schema.insert("add_generation_prompt".into(), json!(true));
+            rf_schema.insert(
+                "response_format".into(),
+                json!({"type": "json_schema", "json_schema": {"schema": {"type": "object"}}}),
+            );
+            assert!(
+                !frontend.generation_prompt_is_prefix_invariant(&rf_schema),
+                "Kimi3/Kimi3.1 emit post-message response-format blocks and must not be prefix-invariant when response_format is set"
+            );
+            let mut rf_obj = serde_json::Map::new();
+            rf_obj.insert("add_generation_prompt".into(), json!(true));
+            rf_obj.insert("response_format".into(), json!("json_object"));
+            assert!(!frontend.generation_prompt_is_prefix_invariant(&rf_obj));
+        }
+    }
+
+    #[test]
+    fn response_format_json_schema_preserves_glm_qwen_tmlv0_deepseek_effort_contracts() {
+        // GLM (accepts low/high/max, reacts to enable_thinking): Responses/Messages/nested medium -> high; none -> think=false.
+        let glm_template = concat!(
+            "{%- set eff = reasoning_effort | default('max') -%}",
+            "{%- if eff == 'low' -%}effort=low;",
+            "{%- elif eff == 'high' -%}effort=high;",
+            "{%- else -%}effort=max;{%- endif -%}",
+            "think={% if enable_thinking is defined and not enable_thinking %}false{% else %}true{% endif %};",
+            "{% for m in messages %}{{ m.content }}{% mark %}{% endfor %}"
+        );
+        let (glm_fe, glm_comp, mut glm_cfg) = renderer(
+            PromptEncoder::Jinja,
+            Some(glm_template),
+            TemplateEncoding::Text,
+        );
+        glm_cfg.contract.frontend.rejected_tokens.clear();
+        assert!(glm_fe.renders_enable_thinking());
+        for (protocol, body, expected) in [
+            (Protocol::Chat, json!({"messages": [{"role": "user", "content": "Hi"}], "reasoning": {"effort": "medium"}}), "effort=high;"),
+            (Protocol::Responses, json!({"input": "Hi", "reasoning": {"effort": "medium"}}), "effort=high;"),
+            (Protocol::Messages, json!({"max_tokens": 16, "messages": [{"role": "user", "content": "Hi"}], "output_config": {"effort": "medium"}}), "effort=high;"),
+            (Protocol::Chat, json!({"messages": [{"role": "user", "content": "Hi"}], "reasoning_effort": "none"}), "effort=max;think=false;"),
+        ] {
+            let decoded = decode(protocol, body, false).unwrap();
+            let out = crate::server::request::prepare_inference(
+                &glm_fe, None, &glm_comp, &glm_cfg, &decoded.request, 0, false,
+            )
+            .unwrap()
+            .rendered_prompt;
+            assert!(out.starts_with(expected), "expected {expected}, got {out}");
+        }
+
+        // Qwen3.8 (accepts low/medium/xhigh, reacts to enable_thinking): medium stays medium across all protocols; none keeps xhigh+think=false.
+        let qwen_template = concat!(
+            "{%- set eff = reasoning_effort | default('xhigh') -%}",
+            "{%- if eff not in ['low', 'medium', 'xhigh'] -%}{{ raise_exception('bad ' ~ eff) }}{%- endif -%}",
+            "effort={{ eff }};think={% if enable_thinking is defined and not enable_thinking %}false{% else %}true{% endif %};",
+            "{% for m in messages %}{{ m.content }}{% mark %}{% endfor %}"
+        );
+        let (qwen_fe, qwen_comp, mut qwen_cfg) = renderer(
+            PromptEncoder::Jinja,
+            Some(qwen_template),
+            TemplateEncoding::Text,
+        );
+        qwen_cfg.contract.frontend.rejected_tokens.clear();
+        assert!(qwen_fe.renders_enable_thinking());
+        for (protocol, body, expected) in [
+            (Protocol::Chat, json!({"messages": [{"role": "user", "content": "Hi"}], "reasoning": {"effort": "medium"}}), "effort=medium;"),
+            (Protocol::Responses, json!({"input": "Hi", "reasoning": {"effort": "medium"}}), "effort=medium;"),
+            (Protocol::Messages, json!({"max_tokens": 16, "messages": [{"role": "user", "content": "Hi"}], "output_config": {"effort": "medium"}}), "effort=medium;"),
+            (Protocol::Chat, json!({"messages": [{"role": "user", "content": "Hi"}], "reasoning_effort": "none"}), "effort=xhigh;think=false;"),
+        ] {
+            let decoded = decode(protocol, body, false).unwrap();
+            let out = crate::server::request::prepare_inference(
+                &qwen_fe, None, &qwen_comp, &qwen_cfg, &decoded.request, 0, false,
+            )
+            .unwrap()
+            .rendered_prompt;
+            assert!(out.starts_with(expected), "expected {expected}, got {out}");
+        }
+
+        // TMLv0: Chat medium stays 0.7, Responses medium stays 0.9, none stays 0.
+        let tml_fe = tml_frontend(false);
+        let mut tml_cfg =
+            crate::frontend::test_support::model_config(crate::model::testing::metadata());
+        tml_cfg.contract.vocabulary = tml_fe.tokenizer().get_vocab_size(true);
+        tml_cfg.contract.input_vocabulary = tml_cfg.contract.vocabulary;
+        let contracts_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/support/contracts/inkling2_frontend.json");
+        let contracts: Value =
+            serde_json::from_slice(&std::fs::read(contracts_path).unwrap()).unwrap();
+        tml_cfg.contract.frontend = serde_json::from_value(contracts["text"].clone()).unwrap();
+        tml_cfg.eos_token_ids = vec![
+            tml_fe
+                .tokenizer()
+                .token_to_id("<|content_model_end_sampling|>")
+                .unwrap(),
+        ];
+        let tml_comp = GrammarCompiler::new(
+            tml_fe.tokenizer(),
+            tml_cfg.contract.vocabulary,
+            &tml_cfg.eos_token_ids,
+            &crate::model::reasoning_delimiter_tokens(&tml_fe, &tml_cfg.contract.frontend)
+                .unwrap(),
+        )
+        .unwrap();
+        let prep_tml = |protocol: Protocol, body: Value| {
+            let decoded = decode(protocol, body, false).unwrap();
+            crate::server::request::prepare_inference(
+                &tml_fe, None, &tml_comp, &tml_cfg, &decoded.request, 0, false,
+            )
+            .unwrap()
+            .rendered_prompt
+        };
+        assert_eq!(
+            prep_tml(Protocol::Chat, json!({"messages": [{"role": "user", "content": "Hi"}], "reasoning_effort": "medium"})),
+            prep_tml(Protocol::Chat, json!({"messages": [{"role": "user", "content": "Hi"}], "reasoning_effort": 0.7}))
+        );
+        assert_eq!(
+            prep_tml(Protocol::Responses, json!({"input": "Hi", "reasoning": {"effort": "medium"}})),
+            prep_tml(Protocol::Chat, json!({"messages": [{"role": "user", "content": "Hi"}], "reasoning_effort": 0.9}))
+        );
+
+        // DeepSeek-V4.1: medium resolves to high and none disables thinking.
+        let (ds_fe, ds_comp, ds_cfg) = native(PromptEncoder::DeepseekV41);
+        let prep_ds = |protocol: Protocol, body: Value| {
+            let decoded = decode(protocol, body, false).unwrap();
+            crate::server::request::prepare_inference(
+                &ds_fe, None, &ds_comp, &ds_cfg, &decoded.request, 0, false,
+            )
+            .unwrap()
+            .rendered_prompt
+        };
+        let ds_high = prep_ds(Protocol::Chat, json!({"messages": [{"role": "user", "content": "Hi"}], "reasoning_effort": "high"}));
+        assert_eq!(
+            prep_ds(Protocol::Responses, json!({"input": "Hi", "reasoning": {"effort": "medium"}})),
+            ds_high
+        );
+        let ds_none = prep_ds(Protocol::Chat, json!({"messages": [{"role": "user", "content": "Hi"}], "reasoning_effort": "none"}));
+        assert!(!ds_none.ends_with("<think>"));
     }
 }
