@@ -34,15 +34,15 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       `heliopause/src/export/binding.rs`. Remove when the retired rows' probes pass on the
       new base and the fixed-7 A/B of `qualify/results/dflash2-history-drafts/` reproduces.
 
-- [ ] Export and serve the operator's Qwen profile, Muse Glimmer (re-export required on
+- [ ] Export and serve the operator's Qwen profile, Muse Glimmer (re-export required since
       `v0.7.6-r1` because upstream `#1205` claimed tag 12 / layout 11 for `MaxSidePatchMerge` /
       `RowBroken` and Glimmer moved to `WindowedPatch` tag 13 / `Windowed` layout 12) and
-      Elephant-1 (re-export required on `v0.7.6-r1` because upstream `#1140` claimed
+      Elephant-1 (re-export required since `v0.7.6-r1` because upstream `#1140` claimed
       `FrontendContract` field 11 for `SpeechFrontend` and `block_end_marker` moved to field 12)
-      on `v0.7.6-r1` (preparation image `local/flare-ignition:0.7.6-r1`). The base move to
-      upstream `b4f58df66` (`v0.7.6`) with recipes `5baddad9` and FlashInfer `5a4d39ed` ran no
-      export; `deploy` is pushed and both forks carry the `v0.7.6-r1` tag (core `0bbcd0b84`,
-      recipes `fff8a318`).
+      on `v0.7.7-r1` (preparation image `local/flare-ignition:0.7.7-r1`). Neither the move to
+      upstream `b4f58df66` (`v0.7.6`, 2026-12-17) nor the move to upstream `e6ec8ebc0` (`v0.7.7`
+      plus one commit, 2026-12-18) ran an export; the 2026-12-18 move waits on the operator's
+      served report before `deploy` moves and `v0.7.7-r1` is tagged.
 
 - [ ] Run the checks the move to upstream `b4f58df66` (`v0.7.6`) with recipes `5baddad9`
       (2026-12-17) did not run. Remove a line when its check passes on this base.
@@ -58,8 +58,28 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       - GitHub Actions workflow runs for `.github/workflows/container.yml` and
         `.github/workflows/release.yml` on tag `v0.7.6-r1`.
 
+- [ ] Run the checks the move to upstream `e6ec8ebc0` with recipes `e9c79ae37` (2026-12-18)
+      did not run. Remove a line when its check passes on this base.
+      - GPU and tensor-parallel suites (`FLARE_RUN_CUDA_TESTS=1`, `FLARE_RUN_TP_CUDA_TESTS=1`),
+        skipped because the move's gate runs in CPU-only containers.
+      - The `#[ignore]`d Helios tests requiring a CUDA device, exported core, or unmounted
+        checkpoint snapshot (74 ignored at gate, 73 at baseline), and the `muse_spark`,
+        `kimi3`, and `kimi31` templates, which neither tree fetched in the unauthenticated
+        container environment (the gate downloaded 9 of its 12 fixtures, the baseline 7 of 10).
+      - The `cargo test` IDs that fail identically at baseline and gate: `selene` (187 ids),
+        `selene-manager` (57), `helios` (41), and `flare-cli` (1,
+        `distribution::cache_tests::unreadable_marker_directory_still_serves_the_verified_rank`),
+        plus the 7 `tests/preparation` pytest ids in each core tree (diffusion export, export
+        transfer, forward compile options) and the 5 recipe pytest ids that fail identically at
+        baseline and gate (baseline 6; `test_pyproject_tracks_upstream_main_exact_pins_linux_cublas`
+        passes on the fork).
+      - Checkpoint-backed `elephant1` and `muse_glimmer_nvfp4` tests requiring mounted local
+        snapshots (`FLARE_MUSE_GLIMMER_SNAPSHOT`) and a CUDA device.
+      - GitHub Actions workflow runs for `.github/workflows/container.yml` and
+        `.github/workflows/release.yml` on tag `v0.7.7-r1`.
+
 - [ ] Thread `flare run --max-context-tokens <N>` (`patch/03`) into `LoadOptions` before
-      `NativeModel::load_agreeing` (`flare-cli/src/main.rs:388,423,479-481`) so upstream `#1178`'s
+      `NativeModel::load_agreeing` (`flare-cli/src/main.rs:391,426,486`) so upstream `#1178`'s
       default discrete `KvCacheExtend::Auto` floor sizes against the capped context instead of the
       core's full prepared context (until then, pass `--kv-cache-extend off` when capping a 1M
       core to avoid sizing host-RAM extension for the full 1M context).
@@ -72,7 +92,7 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       `hyperflare_recipes.recipes.qwen38.gdn`, a module the recipes tree does not have, and
       `hyperflare_recipes/recipes/inkling2_parallax/recipe.py:25` imports `Speculation` from
       `ignition.declaration` in the fallback branch, where core exports `SpeculationParameters`
-      from `ignition.parameters`. Both files are upstream's own at recipes `5baddad9` and read the
+      from `ignition.parameters`. Both files are upstream's own at recipes `e9c79ae37` and read the
       same way there and on the fork, so neither is a move regression.
 
 - [ ] Record the first `qwen38` export on this base against the pre-move figures. Upstream recipes
@@ -87,7 +107,7 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
 - [ ] Run the recipes fork's `tests/frontend/test_muse_glimmer.py::test_native_muse_glimmer_chat_matches_checkpoint`.
       It builds `helios/Cargo.toml` from the recipes repository's root, which holds no Helios,
       as upstream's native frontend tests there do — `tests/frontend/test_muse_spark.py` reads
-      `helios/Cargo.toml` from the recipes root (`5baddad9:tests/frontend/test_muse_spark.py:27,150`)
+      `helios/Cargo.toml` from the recipes root (`e9c79ae37:tests/frontend/test_muse_spark.py:27,150`)
       — and both cases skipped in the move's CPU run for their missing pinned checkpoint assets.
       Remove when those tests locate the core's Helios crate and
       the Glimmer case passes against the checkpoint.
@@ -108,8 +128,8 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       Muse Spark and those tests pass.
 
 - [ ] Run FlashInfer's kernel-family GPU tests and the Gated DeltaNet operator GPU tests on
-      the locked upstream revision `5a4d39ed`. Upstream #215 (`adb09a827`) accepts two value
-      heads per key head, which Elephant-1 needs, and no GPU test has run on that revision at
+      the pinned revision `52c07864`. Upstream #215 (`adb09a827`) accepts two value
+      heads per key head, which Elephant-1 needs, and no GPU test has run on it at
       Elephant-1's geometry. On the earlier `d0301ec6` the family tests failed 13 of 1,250
       cases (the same 13 as on `675984cd`). Remove when both GPU suites run on the locked
       revision.
@@ -771,3 +791,23 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       and read its pre-tokenizer for prefix-prepending Metaspace (see the test
       header). Close when Muse Spark passes and does not use prefix-prepending
       Metaspace, or loading rejects it.
+- [ ] Confirm the export-only checks of upstream `#1252` on the first Glimmer-family export at
+      this base; the CPU move gate runs no export, so each is unproven here.
+      - The 44-bit ceiling applies only to retained allocations marked `preserve_address`
+        (`heliopause/src/export/capture.rs:1942`, set at `ignition/preparation/runtime_core.py:517-527`);
+        an unmarked retained allocation exports unchecked.
+      - `persistent_empty` falls back to a plain `torch.empty_strided` outside a core-storage
+        context (`ignition/preparation/persistent.py:208`) — the path the recipes fork's
+        `pack_body_nvfp4` takes (`hyperflare_recipes/components/weights.py:880`).
+      - `record_numeric_tensor` no-ops without a `NumericStorage` context
+        (`ignition/preparation/tensor_metadata.py:113`), classifying declared bytes opaque
+        instead of raising; the unbounded-interval catalog bails at a 65,536 span
+        (`ignition/preparation/tensor_metadata.py:66`), so every fork NVFP4 tensor must appear
+        in the declared views.
+      - The fork's `Windowed` layout must pass the `device_window` threading; a construction
+        omitting it falls back to the default window (`heliopause/src/allocator.rs:28-31`).
+      - Glimmer 1.5 work should pass upstream `#529`'s `weight_pack` (or route through
+        `prepare_experts_weights`) at `hyperflare_recipes/recipes/muse_spark/decoder.py:105`
+        and confirm the vision allocators always carry `buffers`
+        (`hyperflare_recipes/recipes/muse_glimmer_nvfp4/vision.py:64,94`).
+      Remove when the operator's Glimmer-family export exercises these on this base.
