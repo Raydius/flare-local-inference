@@ -216,7 +216,7 @@ errors, and resolved values serialize into `PreparationManifest`.
   architecture, or a `MODEL` that is not a directory is a usage error.
   `--draft-model DIR` loads an external draft folder in place of the recipe's
   pinned draft download; only recipes or speculative methods that declare draft
-  files accept it (`muse_glimmer_nvfp4`, and `qwen38` with speculative method
+  files accept it (`muse_glimmer_1_5_nvfp4`, and `qwen38` with speculative method
   `dflash2`: `config.json`, `model.safetensors`), the folder must hold them,
   and `--no-mtp` rejects it.
 

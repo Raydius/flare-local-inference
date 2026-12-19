@@ -786,6 +786,16 @@ pub(super) fn template_inputs<'a>(
             Some(Constraint::Json(schema)) => {
                 if frontend.renders_json_schema() {
                     options.insert("json_schema".into(), schema.clone());
+                } else if schema.is_object() && frontend.renders_response_format_json_schema() {
+                    options.insert(
+                        "response_format".into(),
+                        serde_json::json!({
+                            "type": "json_schema",
+                            "json_schema": {
+                                "schema": schema,
+                            },
+                        }),
+                    );
                 } else {
                     system_schema = Some(schema.clone());
                 }
@@ -821,12 +831,24 @@ pub(super) fn template_inputs<'a>(
     }
     if options.get("reasoning_effort").is_none_or(Value::is_null) {
         if let Some(effort) = opts.effort {
+            use super::inference::Effort;
+            let candidates = if effort == Effort::ResponsesMedium
+                && frontend.prompt_encoder() == crate::frontend::PromptEncoder::TmlV0
+            {
+                effort_candidates(Effort::High)
+            } else {
+                effort_candidates(effort)
+            };
             options.insert(
                 "reasoning_effort".into(),
-                frontend
-                    .resolve_effort(effort_candidates(effort))?
-                    .into(),
+                frontend.resolve_effort(candidates)?.into(),
             );
+        } else if frontend.prompt_encoder() == crate::frontend::PromptEncoder::Jinja
+            && options.get("enable_thinking") == Some(&Value::Bool(false))
+            && !frontend.renders_enable_thinking()
+            && let Ok(effort) = frontend.resolve_effort(&["none", "minimal", "low"])
+        {
+            options.insert("reasoning_effort".into(), effort.into());
         } else if raw.is_none() {
             // The declared default is what a request that names no effort is served, which is
             // what `GetCapabilities` reports as `default_reasoning_effort`. Keep an explicit
@@ -881,7 +903,9 @@ pub(super) fn effort_candidates(effort: super::inference::Effort) -> &'static [&
     match effort {
         Effort::Minimal => &["minimal", "low", "medium", "high", "xhigh", "max"],
         Effort::Low => &["low", "minimal", "medium", "high", "xhigh", "max"],
-        Effort::Medium => &["medium", "high", "low", "xhigh", "max", "minimal"],
+        Effort::Medium | Effort::ResponsesMedium => {
+            &["medium", "high", "low", "xhigh", "max", "minimal"]
+        }
         Effort::High => &["high", "medium", "max", "xhigh", "low", "minimal"],
         Effort::Max => &["max", "xhigh", "high", "medium", "low", "minimal"],
     }

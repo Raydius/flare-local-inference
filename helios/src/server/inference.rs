@@ -130,6 +130,10 @@ pub enum Effort {
     Low,
     /// Between low and high. Prompt formats without a distinct medium level render high effort.
     Medium,
+    /// Responses `reasoning.effort = "medium"`: resolves to `"medium"` on Jinja templates that
+    /// declare a distinct medium level, while preserving `"high"` (`0.9`) on TMLv0 and prompt
+    /// formats without a distinct medium level.
+    ResponsesMedium,
     High,
     Max,
 }
