@@ -20178,7 +20178,6 @@ fn cache_salt_isolates_fanout_gpu_and_host_store_prefix_reuse() {
         growable_output: false,
         preserve_message_anchor: false,
         cache_write_policy: Default::default(),
-        atomic_spans: Vec::new(),
     };
     let h1 = admit_with_checkpoint_accounting(
         &mut worker.scheduler,
@@ -20236,7 +20235,6 @@ fn cache_salt_isolates_fanout_gpu_and_host_store_prefix_reuse() {
         growable_output: false,
         preserve_message_anchor: false,
         cache_write_policy: Default::default(),
-        atomic_spans: Vec::new(),
     };
     let plan_same = worker
         .scheduler
@@ -20386,6 +20384,7 @@ fn async_kv_migration_promotes_and_proactively_demotes_under_continuous_active_l
                 growable_output: false,
                 preserve_message_anchor: false,
                 cache_write_policy: Default::default(),
+                atomic_spans: Vec::new(),
             })
             .unwrap();
         let init = worker.scheduler.plan().unwrap();
@@ -20417,7 +20416,6 @@ fn async_kv_migration_promotes_and_proactively_demotes_under_continuous_active_l
             .unwrap();
         fence += 1;
         worker.scheduler.finish(h).unwrap().unwrap()
-        atomic_spans: Vec::new(),
     };
 
     let cp_a = publish_req(&mut worker, 1, 64);
@@ -20446,6 +20444,7 @@ fn async_kv_migration_promotes_and_proactively_demotes_under_continuous_active_l
             growable_output: false,
             preserve_message_anchor: false,
             cache_write_policy: Default::default(),
+            atomic_spans: Vec::new(),
         })
         .unwrap();
     assert_eq!(worker.scheduler.free_device_page_count(), 0);
@@ -20456,7 +20455,6 @@ fn async_kv_migration_promotes_and_proactively_demotes_under_continuous_active_l
         started: Vec::new(),
         pending: false,
         ready: false,
-        atomic_spans: Vec::new(),
     };
 
     // 0. Below the watermark with free host pages but every device checkpoint pinned, an
@@ -20605,6 +20603,7 @@ fn prefix_promotion_keeps_full_generation_writable_under_shared_host_kv() {
                 growable_output: false,
                 preserve_message_anchor: false,
                 cache_write_policy: Default::default(),
+                atomic_spans: Vec::new(),
             })
             .unwrap();
         let init = worker.scheduler.plan().unwrap();
@@ -20636,7 +20635,6 @@ fn prefix_promotion_keeps_full_generation_writable_under_shared_host_kv() {
         let mut exec = RecordingMigrationExecutor {
             manifest: crate::model::testing::manifest(&fixture.config),
             started: Vec::new(),
-            atomic_spans: Vec::new(),
         };
         let (incoming, _generation) = fixture.incoming(vec![1; 65], 192);
         worker.pending.push_back(incoming);
@@ -20728,6 +20726,7 @@ fn worker_poll_kv_migration_transport_err_cleans_up_in_flight_state_and_pins() {
             growable_output: false,
             preserve_message_anchor: false,
             cache_write_policy: Default::default(),
+            atomic_spans: Vec::new(),
         })
         .unwrap();
     let init = worker.scheduler.plan().unwrap();
@@ -20778,7 +20777,6 @@ fn worker_poll_kv_migration_transport_err_cleans_up_in_flight_state_and_pins() {
 
 #[test]
 fn concurrent_sibling_prefix_hit_defers_during_shared_ancestor_promotion() {
-atomic_spans: Vec::new(),
     use crate::execution::kv_migration::{KvMigrationOutcome, KvMigrationStart};
     use crate::offload::OffloadPriority;
     struct ManualMigrationExecutor {
@@ -20856,6 +20854,7 @@ atomic_spans: Vec::new(),
                 growable_output: false,
                 preserve_message_anchor: false,
                 cache_write_policy: Default::default(),
+                atomic_spans: Vec::new(),
             })
             .unwrap();
         while let Some(plan) = worker.scheduler.plan() {
@@ -20880,7 +20879,6 @@ atomic_spans: Vec::new(),
             }
         }
         worker.scheduler.finish(h).unwrap().unwrap()
-        atomic_spans: Vec::new(),
     };
 
     let cp_root = publish_prompt(&mut worker, vec![1; 64]);
@@ -21044,6 +21042,7 @@ fn async_kv_migration_budgets_host_store_inbound_pages_before_restore_admission(
                 growable_output: false,
                 preserve_message_anchor: false,
                 cache_write_policy: Default::default(),
+                atomic_spans: Vec::new(),
             })
             .unwrap();
         while let Some(plan) = worker.scheduler.plan() {
@@ -21068,7 +21067,6 @@ fn async_kv_migration_budgets_host_store_inbound_pages_before_restore_admission(
             }
         }
         worker.scheduler.finish(h).unwrap().unwrap()
-        atomic_spans: Vec::new(),
     };
 
     // Session A (64 tokens, 1 page) lives in host VMM; unrelated session B (128 tokens,
