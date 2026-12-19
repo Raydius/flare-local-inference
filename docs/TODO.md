@@ -39,10 +39,10 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       `RowBroken` and Glimmer moved to `WindowedPatch` tag 13 / `Windowed` layout 12) and
       Elephant-1 (re-export required since `v0.7.6-r1` because upstream `#1140` claimed
       `FrontendContract` field 11 for `SpeechFrontend` and `block_end_marker` moved to field 12)
-      on `v0.7.7-r1` (preparation image `local/flare-ignition:0.7.7-r1`). Neither the move to
+      on `v0.7.7-r2` (preparation image `local/flare-ignition:0.7.7-r2`). Neither the move to
       upstream `b4f58df66` (`v0.7.6`, 2026-12-17) nor the move to upstream `e6ec8ebc0` (`v0.7.7`
       plus one commit, 2026-12-18) ran an export; the 2026-12-18 move waits on the operator's
-      served report before `deploy` moves and `v0.7.7-r1` is tagged.
+      served report before `deploy` moves and `v0.7.7-r2` is tagged.
 
 - [ ] Run the checks the move to upstream `b4f58df66` (`v0.7.6`) with recipes `5baddad9`
       (2026-12-17) did not run. Remove a line when its check passes on this base.
@@ -76,7 +76,7 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       - Checkpoint-backed `elephant1` and `muse_glimmer_nvfp4` tests requiring mounted local
         snapshots (`FLARE_MUSE_GLIMMER_SNAPSHOT`) and a CUDA device.
       - GitHub Actions workflow runs for `.github/workflows/container.yml` and
-        `.github/workflows/release.yml` on tag `v0.7.7-r1`.
+        `.github/workflows/release.yml` on tag `v0.7.7-r2`.
 
 - [ ] Thread `flare run --max-context-tokens <N>` (`patch/03`) into `LoadOptions` before
       `NativeModel::load_agreeing` (`flare-cli/src/main.rs:391,426,486`) so upstream `#1178`'s
