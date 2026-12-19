@@ -939,7 +939,10 @@ fn filter<'a>(
             | "join"
             | "items"
             | "dictsort"
-    ) || matches!(name, "trim" | "string") && v.as_str().is_some();
+    ) || matches!(name, "trim" | "string") && v.as_str().is_some()
+        || name == "replace"
+            && v.as_str().is_some()
+            && !args.first().is_some_and(Value::has_ordinary);
     let operand = v.clone();
     let result = filter_value(name, v, args, kw, track_hints)?;
     Ok(ordinary_result(result, || !exact && any_ordinary(Some(&operand), args, kw)))
@@ -997,35 +1000,114 @@ fn filter_value<'a>(
         "lower" => Ok(Value::string(v.text().to_lowercase())),
         "upper" => Ok(Value::string(v.text().to_uppercase())),
         "replace" => {
-            let from = args
+            let from_val = args
                 .first()
-                .ok_or_else(|| Error::new("replace requires two arguments"))?
-                .text();
-            let to = args
+                .ok_or_else(|| Error::new("replace requires two arguments"))?;
+            let to_val = args
                 .get(1)
-                .ok_or_else(|| Error::new("replace requires two arguments"))?
-                .text();
+                .ok_or_else(|| Error::new("replace requires two arguments"))?;
+            let from = from_val.text();
+            let to = to_val.text();
             let count = args.get(2).and_then(Value::integer).map(|n| n.max(0) as usize);
-            let text = v.text();
-            let output = match count {
-                Some(count) => text.replacen(&from, &to, count),
-                None => text.replace(&from, &to),
-            };
-            if v.hints().is_empty() || from.is_empty() {
+            let Some(text) = v.as_str() else {
+                let text = v.text();
+                let output = match count {
+                    Some(count) => text.replacen(&from, &to, count),
+                    None => text.replace(&from, &to),
+                };
                 return Ok(Value::string(output));
+            };
+            if count == Some(0) {
+                return Ok(v);
             }
-            let replacements: Vec<_> = text.match_indices(&from).take(count.unwrap_or(usize::MAX)).map(|(at, _)| at).collect();
-            let hints = v.hints().iter().filter_map(|&end| {
-                let mut position = end;
-                for &at in &replacements {
-                    if at < end && end < at + from.len() { return None; }
-                    if at + from.len() <= end {
-                        position = position + to.len() - from.len();
-                    }
+            let v_ordinary = v.ordinary();
+            let push_ordinary = |notes: &mut Notes, range: std::ops::Range<usize>| {
+                if range.is_empty() {
+                    return;
                 }
-                Some(position)
-            }).collect();
-            Ok(Value::annotated(output, Notes::hints(hints)))
+                if let Some(last) = notes.ordinary.last_mut().filter(|last| last.end == range.start)
+                {
+                    last.end = range.end;
+                } else {
+                    notes.ordinary.push(range);
+                }
+            };
+            if from.is_empty() {
+                let mut out = String::with_capacity(text.len() + to.len());
+                let mut notes = Notes::default();
+                let mut cursor = 0usize;
+                for (at, _) in text.match_indices("").take(count.unwrap_or(usize::MAX)) {
+                    if cursor < at {
+                        v.piece(&text[cursor..at], false).append(&mut out, &mut notes);
+                    }
+                    let touches_ordinary = v_ordinary
+                        .iter()
+                        .any(|r| r.start <= at && at <= r.end);
+                    let start = out.len();
+                    if touches_ordinary {
+                        out.push_str(&to);
+                        push_ordinary(&mut notes, start..out.len());
+                    } else {
+                        to_val.append(&mut out, &mut notes);
+                    }
+                    cursor = at;
+                }
+                if cursor < text.len() {
+                    v.piece(&text[cursor..], false).append(&mut out, &mut notes);
+                }
+                notes.hints.clear();
+                return Ok(Value::annotated(out, notes));
+            }
+            let replacements: Vec<_> = text
+                .match_indices(&from)
+                .take(count.unwrap_or(usize::MAX))
+                .map(|(at, _)| at)
+                .collect();
+            if replacements.is_empty() {
+                return Ok(v);
+            }
+            let mut out = String::with_capacity(text.len());
+            let mut notes = Notes::default();
+            let mut cursor = 0usize;
+            for &at in &replacements {
+                if cursor < at {
+                    v.piece(&text[cursor..at], false).append(&mut out, &mut notes);
+                }
+                let touches_ordinary = v_ordinary
+                    .iter()
+                    .any(|r| r.start < at + from.len() && at < r.end);
+                let start = out.len();
+                if touches_ordinary {
+                    out.push_str(&to);
+                    push_ordinary(&mut notes, start..out.len());
+                } else {
+                    to_val.append(&mut out, &mut notes);
+                }
+                cursor = at + from.len();
+            }
+            if cursor < text.len() {
+                v.piece(&text[cursor..], false).append(&mut out, &mut notes);
+            }
+            notes.hints = if v.hints().is_empty() {
+                Vec::new()
+            } else {
+                v.hints()
+                    .iter()
+                    .filter_map(|&end| {
+                        let mut position = end;
+                        for &at in &replacements {
+                            if at < end && end < at + from.len() {
+                                return None;
+                            }
+                            if at + from.len() <= end {
+                                position = position + to.len() - from.len();
+                            }
+                        }
+                        Some(position)
+                    })
+                    .collect()
+            };
+            Ok(Value::annotated(out, notes))
         }
         "items" => Ok(Value::list(
             v.pairs()?
@@ -1186,7 +1268,9 @@ fn method<'a>(
             | "split"
             | "rsplit"
             | "format"
-    );
+    ) || name == "replace"
+        && v.as_str().is_some()
+        && !args.first().is_some_and(Value::has_ordinary);
     let operand = v.clone();
     let result = method_value(name, v, args, kw)?;
     Ok(ordinary_result(result, || !exact && any_ordinary(Some(&operand), args, kw)))

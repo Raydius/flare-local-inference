@@ -44,6 +44,37 @@ def modelopt_nvfp4_layers(config, candidates):
     }
 
 
+def modelopt_w4a16_nvfp4_layers(config, candidates):
+    """Expand a ModelOpt ``W4A16_NVFP4`` ``quantization_config`` over candidate linear names.
+
+    Requires top-level ``quant_method == "modelopt"``, ``quant_algo == "W4A16_NVFP4"``,
+    ``group_size == 16``, ``kv_cache_quant_algo is None``, and ``exclude_modules`` to be a
+    list of glob strings; every candidate no exclude pattern matches is returned as a
+    ``W4A16_NVFP4`` group-16 entry.
+    """
+    quant = config.get("quantization_config")
+    if (
+        not isinstance(quant, Mapping)
+        or quant.get("quant_method") != "modelopt"
+        or quant.get("quant_algo") != "W4A16_NVFP4"
+        or type(quant.get("group_size")) is not int
+        or quant.get("group_size") != 16
+        or quant.get("kv_cache_quant_algo") is not None
+    ):
+        raise ValueError(
+            "expected modelopt W4A16_NVFP4 group_size=16 quantization_config with unquantized KV"
+        )
+    exclude = quant.get("exclude_modules", [])
+    if not isinstance(exclude, list) or any(not isinstance(pattern, str) for pattern in exclude):
+        raise ValueError("modelopt W4A16_NVFP4 exclude_modules must be a list of glob strings")
+    entry = {"quant_algo": "W4A16_NVFP4", "group_size": 16}
+    return {
+        name: entry
+        for name in candidates
+        if not any(matches_pattern(name, pattern) for pattern in exclude)
+    }
+
+
 def quantized_layers(config):
     quant = config.get("quantization_config")
     if (not isinstance(quant, Mapping) or quant.get("quant_method") not in ("modelopt", "modelopt_mixed")
