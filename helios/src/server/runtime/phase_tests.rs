@@ -22544,6 +22544,7 @@ fn handle_sleep_flushes_pending_publications_and_deferred_stores_before_unmappin
                 growable_output: false,
                 preserve_message_anchor: true,
                 cache_write_policy: Default::default(),
+                atomic_spans: Vec::new(),
             })
             .unwrap();
         let mut fence = 1u64;
@@ -22604,6 +22605,7 @@ fn handle_sleep_flushes_pending_publications_and_deferred_stores_before_unmappin
                 growable_output: false,
                 preserve_message_anchor: true,
                 cache_write_policy: Default::default(),
+                atomic_spans: Vec::new(),
             })
             .unwrap();
         let mut fence = 20u64;
