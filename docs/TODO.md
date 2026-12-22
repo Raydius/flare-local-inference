@@ -34,16 +34,28 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       `heliopause/src/export/binding.rs`. Remove when the retired rows' probes pass on the
       new base and the fixed-7 A/B of `qualify/results/dflash2-history-drafts/` reproduces.
 
-- [ ] Export and serve the operator's Qwen profile, Muse Glimmer (re-export required since
-      `v0.7.6-r1` because upstream `#1205` claimed tag 12 / layout 11 for `MaxSidePatchMerge` /
-      `RowBroken` and Glimmer moved to `WindowedPatch` tag 13 / `Windowed` layout 12) and
-      Elephant-1 (re-export required since `v0.7.6-r1` because upstream `#1140` claimed
-      `FrontendContract` field 11 for `SpeechFrontend` and `block_end_marker` moved to field 12)
-      on `v0.7.7-r2` (preparation image `local/flare-ignition:0.7.7-r2`). Neither the move to
-      upstream `b4f58df66` (`v0.7.6`, 2026-12-17) nor the retargeted move to upstream
-      `e6ec8ebc0` (`v0.7.7` plus five commits, 2026-12-19) ran a fresh export; live serving
-      on `local/flare-ignition:0.7.7-r2` verified backward-compatible loading and completions
-      for existing Qwen package `gb202-tp1-202612180945`.
+- [ ] Export and serve the operator's Qwen profile, Muse Glimmer (now served via upstream
+      `muse_glimmer` from `#588`; existing fork `WindowedPatch` cores at tags `13`/`12`/`13`
+      continue loading while legacy pre-`v0.7.6-r1` tag-11/tag-12 cores remain refused), and
+      Elephant-1 (re-export required since `v0.7.6-r1` because `block_end_marker` sits at
+      field 12) on `v0.7.8-r1` (preparation image `local/flare-ignition:0.7.8-r1`).
+
+- [ ] Run the checks the move to upstream `a83231727` (`v0.7.8` plus eleven commits) with recipes
+      `00a856af7` and FlashInfer `f09fca28` (2026-12-21, `v0.7.8-r1`) did not run. Remove a line
+      when its check passes on this base.
+      - GPU and tensor-parallel suites (`FLARE_RUN_CUDA_TESTS=1`, `FLARE_RUN_TP_CUDA_TESTS=1`),
+        skipped because the move's gate runs in CPU-only containers.
+      - The `#[ignore]`d Helios tests requiring a CUDA device, exported core, or unmounted
+        checkpoint snapshot, and the gated `muse_spark` template.
+      - The container-environment failures that reproduce identically at baseline and gate:
+        `selene` (192 ids, `io_uring` blocked under default container seccomp), `selene-manager`
+        (63 ids), `helios` (41 ids), `flare-cli` (1 id, root-writable `chmod 0555` test),
+        `flare-code` (26 ids, `unshare` blocked under default container seccomp), core `pytest`
+        (4 ids), and recipes `pytest` (15 ids).
+      - Checkpoint-backed `elephant1` and `muse_glimmer` tests requiring mounted local snapshots
+        and a CUDA device.
+      - GitHub Actions workflow runs for `.github/workflows/container.yml` and
+        `.github/workflows/release.yml` on tag `v0.7.8-r1`.
 
 - [ ] Run the checks the move to upstream `b4f58df66` (`v0.7.6`) with recipes `5baddad9`
       (2026-12-17) did not run. Remove a line when its check passes on this base.
@@ -451,6 +463,23 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       `flare/src/controller.rs`); `flare run` already applies all three keys and
       desktop `Configuration` already parses and validates them.
 
+- [ ] Decide whether flare-code bounds a trunk or forked worker loop that makes
+      progress without repeating itself: neither the trunk turn loop nor worker
+      fork loops have a round or time cap, so a turn ends only when the model
+      completes (or calls `finish`), the user cancels, LoopGuard exhausts
+      repetition recovery, context compaction runs, or a stream error closes it.
+      Close when an action-bounded progress guard (no round that changed the
+      workspace, produced a new pin, or advanced the conversation) is specified,
+      or the unbounded loops are accepted.
+
+- [ ] Decide whether flare-code delivers `AGENTS.md` files located below the
+      repository root. Message 0 carries the repository root's file plus up to
+      eight ancestor directories (`flare-code/src/agents_md.rs`), so a
+      subdirectory file is unseen unless the model reads it, because the trunk
+      does not know which subdirectories a turn will touch. Close when nested
+      guidance reaches the workers that touch those subdirectories, or nested
+      loading is rejected in docs/transactional-continuations.md.
+
 - [ ] Add a fault-injection test across rank processes for sharded-store partial
       failure: when one rank fails a store, rank zero unlinks the other ranks'
       files. Only the bookkeeping has unit coverage.
@@ -642,14 +671,14 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       under level-2 sleep (including an `Execution.async_transfers` core). Close
       when verified on physical GB10 or Jetson hardware.
 
-- [ ] Support GPU sleep and wake for `Execution.async_transfers` cores on
-      multi-host distributed clusters (`RankExecutor::Parallel`) by splitting
-      multi-host wake into a cross-host VMM remap/channel-start barrier followed
-      by concurrent per-graph `TUNE`/`TUNED` replay with collective health
-      polling, then removing the multi-host `async_transfers` sleep admission
-      rejection in `helios/src/runtime_core/sleep.rs` and
-      `helios/src/server/runtime.rs`. Close when verified end-to-end on a
-      multi-host RoCE cluster.
+- [ ] Qualify GPU sleep and wake (`/v1/sleep`, `/v1/wake_up`, `flare orbit sleep`,
+      `flare orbit wake`) for `Execution.async_transfers` cores on a multi-host
+      RoCE cluster. Cross-host VMM remap/channel-start barrier, concurrent
+      per-graph `TUNE`/`TUNED` replay with collective and async-transfer health
+      polling, and runtime/controller admission support are in place across
+      `helios/src/runtime_core/sleep.rs`, `helios/src/execution/{transport,parallel,ranks}.rs`,
+      and `helios/src/server/{runtime,diffusion_runtime}.rs`. Close when verified
+      end-to-end on physical multi-host RoCE hardware.
 
 - [ ] Implement serving routes for `IMAGE_PREVIEW_RGB_U8`, `VIDEO_RGB_U8`, and
       standalone `AUDIO_PCM_F32` (without a co-emitted `VIDEO_NV12_U8` track).
@@ -657,12 +686,14 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       lifecycle tests, and the corresponding `designed, not implemented` marker
       in helios/model-contract.md is removed.
 
-- [ ] Qualify zero-recapture VMM GPU sleep and wake (`/v1/sleep`, `/v1/wake_up`)
-      for pure-diffusion runtimes (`ServingRuntime::Diffusion`) against a full
-      exported pure-diffusion core on Blackwell GPU hardware. `DiffusionRuntime`
-      drain, `SleepController` coordination, CPU/HTTP lifecycle coverage,
-      `live_cuda_vmm_pure_diffusion_runtime_sleep_wake_roundtrip`, and
-      `docs/api.md` updates are in place.
+- [ ] Qualify zero-recapture VMM GPU sleep and wake (`/v1/sleep`, `/v1/wake_up`,
+      `--sleep-on-idle`, and `--wake-on-request`) for pure-diffusion runtimes
+      (`ServingRuntime::Diffusion`) against a full exported pure-diffusion core on
+      Blackwell GPU hardware. `DiffusionRuntime` drain, `SleepController`
+      coordination, idle sleep and coalesced wake-on-request wiring, CPU/HTTP
+      lifecycle coverage, `live_cuda_vmm_pure_diffusion_runtime_sleep_wake_roundtrip`,
+      `live_cuda_vmm_pure_diffusion_http_idle_sleep_and_wake_on_request_roundtrip`,
+      and `docs/api.md` / `docs/cli-design.md` updates are in place.
 
 - [x] Support cross-rank bulk output gathering and agreement for `OutputReadback`
       bindings with `rank_zero_only = false` on multi-rank deployments
@@ -711,6 +742,12 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       programmatic edge annotations, compare token ids against the same model
       exported without the option, and record the nsys same-stream overlap. Close
       when the overlap is above the run-to-run noise and the token ids match.
+
+- [ ] Diagnose why batched `AsyncTransfer` H2D copies (`cuMemcpyBatchAsync_v2` in
+      `helios/src/async_transfer/worker.rs`) hang on Windows, fix the underlying
+      WDDM or registration hazard, and re-enable Windows batching once qualified
+      on live Windows serving workloads without hangs. Close when Windows
+      `AsyncTransfer` H2D batching is re-enabled and verified on Windows hardware.
 
 - [ ] Qualify a CheckpointOverlay checkpoint on a second model recipe beyond the
       glm53 recipe in local-inference-lab/hyperflare-recipes (which declares
