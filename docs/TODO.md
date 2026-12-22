@@ -34,12 +34,13 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       `heliopause/src/export/binding.rs`. Remove when the retired rows' probes pass on the
       new base and the fixed-7 A/B of `qualify/results/dflash2-history-drafts/` reproduces.
 
-- [ ] Export and serve the operator's Qwen profile, Muse Glimmer (now served via upstream
-      `muse_glimmer` from `#588`; existing fork `WindowedPatch` cores at tags `13`/`12`/`13`
-      continue loading while legacy pre-`v0.7.6-r1` tag-11/tag-12 cores remain refused), and
-      Elephant-1 (re-export required on `v0.7.8-r1` because upstream `#1336` claimed
-      `FrontendContract` field 12 for `reasoning_effort`, moving `block_end_marker` to field 13)
-      on `v0.7.8-r1` (preparation image `local/flare-ignition:0.7.8-r1`).
+- [ ] Export and serve the operator's Qwen profile and Elephant-1 (re-export required on
+      `v0.7.8-r1` because upstream `#1336` claimed `FrontendContract` field 12 for
+      `reasoning_effort`, moving `block_end_marker` to field 13) on `v0.7.8-r1` (preparation
+      image `local/flare-ignition:0.7.8-r1`). Muse Glimmer 1.5 (`muse_glimmer`, 1M context,
+      BF16 KV, local `--draft-model`, `gb202-tp1-202612221008`) exported and served live on
+      RTX PRO 6000; existing fork `WindowedPatch` cores at tags `13`/`12`/`13` continue loading
+      while legacy pre-`v0.7.6-r1` tag-11/tag-12 cores remain refused.
 
 - [ ] Run the checks the move to upstream `d4d904ed8` (`v0.7.8` plus thirteen commits) with recipes
       `00a856af7` and FlashInfer `c0f8a318` (2026-12-21, `v0.7.8-r1`) did not run. Remove a line
@@ -53,8 +54,9 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
         (63 ids), `helios` (41 ids), `flare-cli` (1 id, root-writable `chmod 0555` test),
         `flare-code` (26 ids, `unshare` blocked under default container seccomp), core `pytest`
         (4 ids), and recipes `pytest` (15 ids).
-      - Checkpoint-backed `elephant1` and `muse_glimmer` tests requiring mounted local snapshots
-        and a CUDA device.
+      - Checkpoint-backed `elephant1` tests requiring mounted local snapshots and a CUDA
+        device (`muse_glimmer` checkpoint-backed CPU tests passed and a 1M BF16-KV core
+        `gb202-tp1-202612221008` exported and served on RTX PRO 6000).
       - GitHub Actions workflow runs for `.github/workflows/container.yml` and
         `.github/workflows/release.yml` on tag `v0.7.8-r1`.
 
