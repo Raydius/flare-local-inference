@@ -6437,6 +6437,7 @@ fn prefill_only_completes_with_zero_output_zero_age_price_and_publishes_anchor_f
         growable_output: false,
         preserve_message_anchor: true,
         cache_write_policy: Default::default(),
+        atomic_spans: Vec::new(),
     };
 
     // Contradictory specs (prefill_only with max_new_tokens > 0 or prompt_logprobs) must fail.
@@ -6527,6 +6528,7 @@ fn prefill_only_completes_with_zero_output_zero_age_price_and_publishes_anchor_f
             growable_output: false,
             preserve_message_anchor: true,
             cache_write_policy: Default::default(),
+            atomic_spans: Vec::new(),
         })
         .unwrap();
     assert_eq!(s.request(decode_handle).unwrap().reused_prompt_tokens(), 256);
@@ -6605,6 +6607,7 @@ fn prefill_only_promotes_endpoint_to_anchor_only_on_exact_full_prompt_hit() {
             growable_output: false,
             preserve_message_anchor: true,
             cache_write_policy: Default::default(),
+            atomic_spans: Vec::new(),
         })
         .unwrap();
     assert_eq!(s.request(partial).unwrap().reused_prompt_tokens(), 64);
@@ -6629,6 +6632,7 @@ fn prefill_only_promotes_endpoint_to_anchor_only_on_exact_full_prompt_hit() {
             growable_output: false,
             preserve_message_anchor: true,
             cache_write_policy: Default::default(),
+            atomic_spans: Vec::new(),
         })
         .unwrap();
     assert_eq!(s.request(exact).unwrap().reused_prompt_tokens(), 64);
