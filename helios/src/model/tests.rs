@@ -118,6 +118,7 @@ fn a_readmitted_block_marked_request_validates_against_its_original_prompt() {
         grammar: AdmissionGrammar::Disabled,
         ignore_eos: false,
         prompt_logprobs: false,
+        prefill_only: false,
     };
     admission.validate_continuation(&config, 5).unwrap();
 }
