@@ -15989,6 +15989,7 @@ fn prefill_only_excludes_snapshot_age_pricing_and_awaiting_first_token() {
             growable_output: false,
             preserve_message_anchor: true,
             cache_write_policy: Default::default(),
+            atomic_spans: Vec::new(),
         })
         .unwrap();
     assert!(!policy::awaiting_first_token(s.request(po).unwrap()));

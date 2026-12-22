@@ -4000,6 +4000,7 @@ fn prefill_only_init_packs_positive_budget_and_suppresses_prefill_sampling() {
             growable_output: false,
             preserve_message_anchor: true,
             cache_write_policy: Default::default(),
+            atomic_spans: Vec::new(),
         };
         let handle = scheduler.admit(spec).unwrap();
         let mut admissions: [Option<Admission>; 4] = std::array::from_fn(|_| None);
@@ -4118,6 +4119,7 @@ fn prefill_only_init_packs_positive_budget_and_suppresses_prefill_sampling() {
                 growable_output: false,
                 preserve_message_anchor: false,
                 cache_write_policy: Default::default(),
+                atomic_spans: Vec::new(),
             })
             .unwrap();
         admissions[normal.slot as usize] = Some(Admission {
