@@ -844,6 +844,7 @@ pub(super) fn template_inputs<'a>(
                 frontend.resolve_effort(candidates)?.into(),
             );
         } else if frontend.prompt_encoder() == crate::frontend::PromptEncoder::Jinja
+            && frontend.declared_reasoning_effort().is_none()
             && options.get("enable_thinking") == Some(&Value::Bool(false))
             && !frontend.renders_enable_thinking()
             && let Ok(effort) = frontend.resolve_effort(&["none", "minimal", "low"])
