@@ -281,7 +281,6 @@ def test_from_manifest_restores_path_values():
     hydrated = _PathGroup().from_manifest({"draft_folder": "mydraft"})
     assert isinstance(hydrated.draft_folder, Path)
     assert hydrated.draft_folder == Path("mydraft")
-    assert hydrated.draft_folder / "config.json"  # Path arithmetic, not str
 
 
 def test_prepared_weight_importer_open_rejects_invalid_tp_and_rank_bounds():
