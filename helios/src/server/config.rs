@@ -2639,3 +2639,4 @@ mod tests {
             assert!(err.contains("does not support video"), "{err}");
         }
     }
+}
