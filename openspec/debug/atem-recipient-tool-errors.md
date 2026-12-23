@@ -1,0 +1,23 @@
+# Debug — Muse Glimmer 1.5 live server ATEM tool-call `server_error` aborts
+
+## Symptoms
+
+- Live server `e4a89af6d0dd` (`local/flare-ignition:0.7.8-r1`, core `/flare-packages/models/ckpt/gb202-tp1-202612221008`, `Muse-Glimmer-1.5-30B-NVFP4` served as `Qwen3.6` on port 8100) logged 18 `stage=generation code=server_error message="recipient names an unavailable tool"` errors in pairs ~1s apart between `2026-12-22 13:02:38 GMT` and `2026-12-23 01:16:00 GMT` — evidence: `docker logs e4a89af6d0dd 2>&1 | grep "stage=generation" | sed 's/.*message=//' | sort | uniq -c` (pre-probe count: 18).
+- The same live server logged 6 `stage=generation code=server_error message="unterminated ATEM parameter"` errors (`chatcmpl-72d20c2d8f33256a-{16,30,31,315,355,362}`, ~10–13 s generation duration in router journal) in the same window — evidence: `docker logs e4a89af6d0dd` and `journalctl --user _PID=3912152`.
+- All non-benchmark traffic enters via console router `:8000` (`console/router/router.py`), which runs `required_tool_heal.py` for Hindsight forced-reflect (`tools=[search_observations]`, `tool_choice="required"`) behind LiteLLM (`allowed_fails: 2`, causing the ~1 s retry pairs) — evidence: operator confirmation + `qmd://knowledge/Personal Projects/AI Control Plane/Router/Heals/Required-Tool Auto Retry.md` (`#55463d`) + `/home/rjdollete/LocalApps/vllm-env/console/router/required_tool_heal.py:66-71`.
+- `helios/src/output/recipient.rs` on `deploy` is byte-identical to `upstream/main` (`beeae16a6`), which already includes PR #1291 (`21b6e4b6e`) and PR #1281 (`6d336de60`) — evidence: `git diff upstream/main deploy -- helios/src/output/recipient.rs` (empty) and `git show --stat 6d336de60`.
+
+## Documented issues
+
+1. **Issue A — `ToolParserKind::Atem` omitted from forced `tool_choice` decode-time grammars (tackled now in `upstream-atem-forced-tool-choice-grammar`):**
+   - `helios/src/grammar/strict.rs:50-65` (`compiles_forced_tool_choice`) enables decode-time enforcement for `DelimitedArgsJson`, `QwenCoder`, `GlmArgumentTags`, and `TmlJson`, returning `false` for `ToolParserKind::Atem` even though `helios/src/grammar.rs:350-396` (`compile_recipient`) already compiles ATEM recipient-header envelopes.
+   - As a result, forced `tool_choice` (`required`, `named`, `allowed{required:true}`) on Muse Glimmer 1.5 and Muse Spark runs completely unconstrained, allowing the model to emit undeclared tool recipients (`recipient.rs:148,152` -> `"recipient names an unavailable tool"` before `encode.rs:693` can run) or malformed/unclosed `<atem:parameter>` tags (`recipient.rs:380` -> `"unterminated ATEM parameter"`).
+2. **Issue B — `recipient.rs` missing-`</atem:parameter>` boundary recovery and `"auto"` diagnostics (documented only, deferred until a live raw failure capture on `"auto"` turns):**
+   - `helios/src/output/recipient.rs:378-380` uses a bare `tail.split_once("</atem:parameter>")` with no boundary recovery (unlike `helios/src/output/chatml.rs:197-208` and `docs/api.md:564-565`, where missing `</parameter>` closes at the next parameter or function boundary).
+   - `helios/src/output/recipient.rs:148,152` omits the rejected recipient name from `"recipient names an unavailable tool"`, and `docs/api.md:572-573` states `"auto" (returns parseable undeclared tool calls)` without noting ATEM's strict registered-recipient contract (`helios/model-contract.md:517-521`, committed in `5e76f0960` / `0e0dbf1ef`).
+   - Still open before proposing Issue B: capture raw output of an `"unterminated ATEM parameter"` failure on a `tool_choice: "auto"` turn to distinguish missing `</atem:parameter>` before `</atem:invoke>` from mid-parameter `<|eom|>`/`<|eot|>` truncation (`docs/api.md:549-550` forbids recovering truncated args).
+
+## Ledger
+
+- [ ] R1 Reproduce `"unterminated ATEM parameter"` on an unconstrained `tool_choice: "auto"` turn against `http://127.0.0.1:8100` (deferred with Issue B; Issue A's root cause is structurally verified in `helios/src/grammar/strict.rs:50-65,2589-2613` and `helios/src/server/request.rs:423-486`). Verify: capture raw `/v1/completions` output for a failing `"auto"` turn. Done-when: raw failing ATEM body captured for Issue B.
+  note: initial 120-request synthetic probe (`repro_atem.py` + `repro_atem_v2.py`) reproduced `ATEM invocation does not match its registered tool recipient` (2/12 on bare `bash` -> `to=bash` + `<atem:invoke name="bash.exec">`, covered by open upstream PR #1313), `recipient names an unavailable tool` (9/10 when `tools=[]` with prior `Bash` history), and `unexpected content after ATEM calls` (7/12 when parameter text contains literal `</atem:parameter>`).
