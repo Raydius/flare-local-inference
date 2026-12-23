@@ -1,0 +1,6 @@
+deltas 0
+standard cc599676983a0fb6b8b9c9b6f719cc0a6a7698a2
+cf1ac3221c0c2fe97561cca5491abf06c4cb0a8e openspec/changes/rebase-fork-onto-latest-upstream-main/.openspec.yaml
+c1cd9c69ddaf4b1f4ee9ae4c28bcf3dcb5c78e92 openspec/changes/rebase-fork-onto-latest-upstream-main/design.md
+19046bac633cd4f0c9dacfe9b3b585d496b22f68 openspec/changes/rebase-fork-onto-latest-upstream-main/proposal.md
+899d28ad3b6e3a8bd46d12832e0ecd870c83b2d8 openspec/changes/rebase-fork-onto-latest-upstream-main/tasks.md
