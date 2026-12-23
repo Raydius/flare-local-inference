@@ -1,0 +1,9 @@
+deltas 1
+standard cc599676983a0fb6b8b9c9b6f719cc0a6a7698a2
+5eecbadda36f721e1e6015c9a9c4135ffcd97e0c helios/src/frontend/images/packing.rs
+4c59cfd168eaf7eff0d01a362e794099874bebde helios/src/server/config.rs
+d50d25c62993e6fa8d7fd188349bffa7a3dc4a62 openspec/changes/restore-lost-fork-tests/.openspec.yaml
+4dd99f0fcd436de8e37d74b54b8d1e2785e132d8 openspec/changes/restore-lost-fork-tests/design.md
+b5f6b9bb2a4bbfce5b8310a292c04ac571133f44 openspec/changes/restore-lost-fork-tests/proposal.md
+ea2de97088c6dd7c479ad3f2eb96e92599dba8d3 openspec/changes/restore-lost-fork-tests/tasks.md
+8ace97955912bd8462ba8bc7c226076501ef72f2 tests/preparation/test_frontend_spec.py
