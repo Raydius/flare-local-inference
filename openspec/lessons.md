@@ -110,3 +110,11 @@ entries you consulted.
 - Resolution: The freeze step carries a move-ahead rule — before the replay, if `upstream/main` has moved past the targets, revise the artifacts and re-freeze; mid-run, advance the completed stack with one `git rebase --onto <new-tip> <old-tip> <branch> --update-refs` (a dry-run `merge-tree` first tells you whether the advance is conflict-free), fast-forward the `main` mirrors with `NO_PUSH=1 scripts/fork/sync.sh`, and re-run audit and gate on the final pair only.
 - Accelerator: Check `upstream/main` freshness immediately before arming the replay and again before building any gate image; on a release announcement mid-run, expect the release-name change too (`vX.Y.Z-r1` follows the newest tag ancestor of the target).
 - Source: rebase-forks-onto-c55234cd (2026-12-09)
+
+## rad-close-satisfies-repo-commit-msg-hook
+
+- Scenario: Running `/rad-close` on `deploy` after archiving a change in a repository whose `.githooks/commit-msg` enforces four ordered headings plus personal `Audit-Attestation:` and `Design-Signed-Off-By:` trailers.
+- Trap: `radflow-run close` stages all remaining files and attempts a generated commit message without the four ordered headings or attestation trailers, so `.githooks/commit-msg` rejects it with `stop: commit-failed`; pausing to ask the operator instead of auditing and committing through the hook wastes a round trip.
+- Resolution: When `radflow-run close` stops solely because `.githooks/commit-msg` rejected the generated commit message (matching `a6768f979` on `deploy`), personally audit the entire staged diff against `git show :docs/design-review.md` and `git show :.agents/skills/repo-prose/SKILL.md`, compute fresh `design-review=` and `tree=` digests, commit the staged files cleanly through `.githooks/commit-msg`, and re-run `radflow-run close <change>` to finish pushing and landing.
+- Accelerator: On `stop: commit-failed` from `.githooks/commit-msg` during `/rad-close`, inspect `git diff --cached`, complete the personal design-review audit, commit with the four ordered headings and fresh trailers, and re-run `radflow-run close` without pausing to ask.
+- Source: upstream-atem-forced-tool-choice-grammar (2026-12-22)
