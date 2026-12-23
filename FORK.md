@@ -86,10 +86,11 @@ base/current (tag → an upstream recipes commit)
   `ignition` by the core fork's URL and one exact core commit, and FlashInfer by an exact
   revision; a tracked `uv.lock` records both. Upstream floats `ignition` and FlashInfer on
   `main` and tracks no `uv.lock`.
-- **Scripts.** The recipes fork has no copy of `scripts/fork/`. Both scripts act on the
-  repository of the working directory, so run core's from the recipes clone:
-  `cd ~/dev/hyperflare-recipes && NO_PUSH=1 bash ~/dev/flare-local-inference/scripts/fork/sync.sh`,
-  and `rebase.sh` the same way.
+- **Scripts.** The recipes fork has no copy of `scripts/fork/`. `sync.sh`, `rebase.sh` and
+  `replay_check.sh` act on the repository of the working directory, so run core's from the recipes
+  clone: `cd ~/dev/hyperflare-recipes && NO_PUSH=1 bash
+  ~/dev/flare-local-inference/scripts/fork/sync.sh`, and the other two the same way. `gate.sh`
+  runs once for both forks, from the core clone.
 - **Pairing.** A release is one tag name, `vX.Y.Z-rN`, in both forks: `vX.Y.Z` is the newest
   upstream core release tag that is an ancestor of the stack's base commit, which may lie past
   that tag, and `N` counts fork revisions of it from 1
@@ -106,8 +107,8 @@ replay that finishes without a conflict is not evidence that the result is corre
 silently into code upstream restructured, and only the checks below find it.
 
 The target is the tag or commit the owner names, exactly. Every test, export and served check
-of the move runs on that target: on upstream at the target for the baseline, and on the
-replayed stack for the gate, in an image built from the commits under test. No test runs at an
+of the move runs on that target: the gate on the replayed stack, in an image built from the
+commits under test, and its failing tests on pristine upstream at the target. No test runs at an
 older commit or tag, and no image built from an older commit is a test environment, including
 the image that serves the operator's profile before the move. A result from an older commit or
 image says nothing about the move and does not count toward any step below.
@@ -131,21 +132,11 @@ most of an hour, and the owner has forbidden it on this host.
    by the moving `upstream/main`. A short range conflicts less than a long one.
 2. Work on a `wt/<change>` branch in its own worktree. `deploy` moves only after the gates below
    pass. Tag `deploy`, every `patch/NN` branch and `base/current` as `backup/pre-rebase-<date>-*`.
-3. Record the upstream baseline with no fork code, at the target only: run
-   `.venv/bin/python -m pytest tests -q` in a fresh environment and the per-crate `cargo test`
-   commands of `AGENTS.md`. Keep the full logs and a sorted list of failing test ids. Run them in
-   a container without a GPU from the image step 9 builds from the replayed commits, never from
-   an image built before the move, so baseline and gate share one environment at the target. The
-   baseline is recorded after that build and before the gate compares against it. The host shell
-   cannot lock 64 MiB and has no `protoc`, OpenSSL or liburing headers. The container needs
-   `--ulimit memlock=-1:-1`, `--shm-size 8g` (the Selene manager tests fill the default 64 MiB),
-   a `zstd` binary (the legacy-core tests call it), `UV_PROJECT_ENVIRONMENT` set to the tree's own
-   `.venv` (the image points uv at `/opt/flare/.venv`), a memory limit of 14 GiB, and
-   `FLARE_TEST_TEMPLATE_DIR` filled by `tests/frontend/prepare_templates.py`, one recipe per call
-   so a gated repository fails alone. Synchronize with `uv sync --extra prepare --extra test
-   --reinstall-package flare-heliopause`: uv reuses a path dependency's earlier build, so a kept
-   environment otherwise tests the previous base's extension. For the recipes fork, record the baseline of its upstream base installed against
-   the core target, with `uv sync --extra test` and its CPU `pytest tests -q`.
+3. Note what the scripts below need, for each fork:
+   - the old base and the old tip, as the `backup/pre-rebase-<date>-*` tags of step 2;
+   - `protoc` on `PATH`, or `PROTOC` set to its path, for the replay check's Helios compile;
+   - access from the host to the chat templates' Hugging Face repositories, for the gate. Muse
+     Spark's needs no login: `gate.sh` takes it from a public copy pinned in `PUBLIC_COPIES`.
 4. Read `git log --stat <base>..<target>` for commits that rename or move directories. Replay onto
    each such commit first, then onto the target. Git follows a fork edit through a rename only at
    the commit that performs it.
@@ -169,7 +160,8 @@ most of an hour, and the owner has forbidden it on this host.
    For the same reason, never edit a script that a running container or shell is executing. When
    the `wt/` branch still sits on `deploy`'s commit the script refuses the tip; run its
    `git rebase --onto <commit> base/current <tip> --update-refs` and `git tag -f base/current
-   <commit>` directly, because `deploy` is meant to stay.
+   <commit>` directly, because `deploy` is meant to stay. Either way, the replay check of step 8
+   follows before anything is built.
 6. Set `merge.renameLimit` above the number of renames in the range and `merge.conflictStyle` to
    `diff3`, so every conflict shows the merge base. Keep `rerere` on, and first move aside the
    `.git/rr-cache` entries recorded by any move that was not verified: `rerere` replays them unseen.
@@ -211,7 +203,18 @@ most of an hour, and the owner has forbidden it on this host.
 
 **After the replay**
 
-8. Check what git merged without a conflict:
+8. Run the replay check in both forks' clones, with core's copy of the script and the new tip
+   checked out:
+
+   ```bash
+   scripts/fork/replay_check.sh <old-base> <old-tip> <new-base> <new-tip> --details <file>
+   ```
+
+   It names lost fork definitions and tests, upstream lines only the new stack removes, conflict
+   markers, `patch/NN` branches outside the tip, and an old stack in the new history. In core it
+   then compiles the Helios tests. Build no image until it passes. A reviewed loss goes into a file
+   given with `--accept`, copied from the report. Read the lines `--details` lists, then check what
+   the script does not:
    - every `ignition` and `hyperflare_recipes` import in the tree resolves to a module that exists;
    - each fork-changed file that upstream did not touch equals its pre-move content, apart from
      moved module paths;
@@ -223,9 +226,23 @@ most of an hour, and the owner has forbidden it on this host.
      identities, declared costs), the patch's item is in it.
 9. Set the recipes lock to the final core commit and build the preparation image from the two
    replayed commits with `build.sh <core> <recipes>` in the image recipe, which refuses a lock
-   that names another core commit. Run the commands of step 3 on the result in that image. It
-   must add no failing test id to the baseline; fix and rerun until it adds none. A fix commit
-   makes a new pair of commits: rebuild the image from them before the rerun counts.
+   that names another core commit. From the core clone, run the gate on that image, then its
+   failing tests on pristine upstream:
+
+   ```bash
+   scripts/fork/gate.sh run --image <image> --core <core> --recipes <recipes> --out <dir>
+   scripts/fork/gate.sh upstream --core-base <core-base> --recipes-base <recipes-base> --out <dir>
+   ```
+
+   - The comparison is valid only after the replay check passed on the same commits, because a
+     deleted test never fails.
+   - `FORK FAILURE` and `SUITE ERROR` block the move; `upstream failure` does not. Fix and rerun
+     until neither remains. A fix makes a new pair of commits: repeat step 8 and rebuild the image
+     before the rerun counts.
+   - The gate stops when a chat template cannot be fetched. `--without-template <recipe>` excepts
+     it for one run; list the tests it reports as `NOT RUN` in step 12.
+   - When Meta changes Muse Spark's template and upstream's fixture follows, the gate stops on the
+     SHA-256. Replace the commit in `PUBLIC_COPIES` with one whose file has the fixture's hash.
 10. Give every active patch in `README.md` a verdict on the new base: kept, adapted, or retired
     with the superseding upstream commit. A kept or adapted verdict needs a probe that fails on
     unpatched upstream. Run `NO_PUSH=1 scripts/fork/sync.sh` in each clone as the probe for the
@@ -234,8 +251,17 @@ most of an hour, and the owner has forbidden it on this host.
     `build.sh <core> <recipes> <version>`; it differs from step 9's image only by the version.
     Hand the image tag to the operator and stop. The operator chooses, names and runs the
     exports and served checks; the agent preparing the move never starts an export, never
-    creates or edits a console profile, and never picks which profiles to export. Move `deploy`
-    and tag the release only after the operator reports that the exported cores serve.
+    creates or edits a console profile, and never picks which profiles to export. Land the move
+    only after the operator reports that the exported cores serve:
+    - In both forks, push the exact gated commit with
+      `git push --force-with-lease=deploy:<old tip> origin <commit>:deploy`, then move the local
+      `deploy` to it.
+    - Never merge the old `deploy` into the replayed stack: that brings the old stack back.
+      `/rad-close` makes that merge, so do not land the move with it, and rebase any branch cut
+      before the move onto the new `deploy` before closing it.
+    - Run the replay check of step 8 again in both forks with `deploy` as the new tip.
+    - When it passes, tag the release at that tip. Commits that record or archive the move come
+      after the tag.
 12. Record the move in `base/current`, the backup tags, core `README.md`'s base-metadata table
     and patch tables, and the recipes fork's `README.md` summary table and gate qualification
     paragraph, and list the checks it did not run in [docs/TODO.md](docs/TODO.md). Write no
@@ -269,10 +295,11 @@ The operator then creates the console profiles for the image and runs the export
 
 ## Tests
 
-Run the Python and Rust suites in a container from a `local/flare-ignition` image built from the
-commits under test, with the container settings of step 3 of
-[Moving to a newer upstream](#moving-to-a-newer-upstream); the host shell cannot lock the memory
-the Helios tests need and lacks their build dependencies.
+`scripts/fork/gate.sh` runs the Python and Rust suites of both forks in a container from a
+`local/flare-ignition` image built from the commits under test, and holds the container settings;
+the host shell cannot lock the memory the Helios tests need and lacks their build dependencies.
+`scripts/fork/replay_check.sh` comes before it in a base move
+([Moving to a newer upstream](#moving-to-a-newer-upstream)).
 
 ## Patch inventory
 
