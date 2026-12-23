@@ -187,6 +187,8 @@ impl PatchProcessor {
             interpolation_indices: Vec::new(),
             interpolation_weights: Vec::new(),
             cu_seqlens: vec![0, geometry.patches as i32],
+            cu_window_seqlens: Vec::new(),
+            reverse_index: Vec::new(),
         };
         result.reserve_outputs(geometry.patches, pixel_width, false, 1, 2)?;
         let normalized = self.normalized_lut();
