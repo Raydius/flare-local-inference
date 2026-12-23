@@ -1267,6 +1267,7 @@ mod tests {
         contract.frontend.image_layout = Some(ImageLayoutKind::Windowed);
         contract.frontend.image_preparation = Some(ImagePreparationKind::WindowedPatch);
         contract.frontend.image_tokens = Some(ImageTokenLayout {
+            video_feature_token: None,
             feature_token: 1,
             span: None,
         });
