@@ -1144,7 +1144,7 @@ mod tests {
 
         // Per-pair Qwen video or still image: T=1, H=4, W=4 -> 16 patches, 4 features, cu_seqlens [0, 16].
         let pair = make_images([1, 4, 4], 16, 4);
-        let batch = prepare(&config, handle, &pair, 0, 5).unwrap();
+        let batch = prepare(&config, handle, &pair, 0, 5, config.contract.vision.patch_capacities[0]).unwrap();
         let uploads = batch.uploads();
         let bytes = |name: &str| -> &[u8] {
             &uploads
@@ -1172,7 +1172,7 @@ mod tests {
             make_images([1, 4, 4], 32, 8),
         ] {
             assert!(
-                prepare(&config, handle, &bad, 0, 0).is_err(),
+                prepare(&config, handle, &bad, 0, 0, config.contract.vision.patch_capacities[0]).is_err(),
                 "expected invalid Qwen vision extent to fail for {:?}",
                 bad.geometry[0].grid_thw
             );

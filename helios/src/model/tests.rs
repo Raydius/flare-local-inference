@@ -151,6 +151,7 @@ fn prompt_spans_follow_the_declared_block_end_marker() {
     );
     // Image spans and text blocks are not composed: a contract declaring both is refused.
     config.contract.frontend.image_tokens = Some(ImageTokenLayout {
+        video_feature_token: None,
         feature_token: 1,
         span: Some(ImageSpan { start_token: 2, end_token: 3, max_tokens: 8, interior_tokens: vec![], unscoped_tokens: vec![] }),
     });
