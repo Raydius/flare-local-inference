@@ -1501,6 +1501,7 @@ mod tests {
             image_preparation: Some(11),
             image_layout: Some(wire::ImageLayoutKind::BracketedImageLayout as i32),
             image_tokens: Some(wire::ImageTokenLayout {
+                video_feature_token: None,
                 feature_token: 200092,
                 span: None,
             }),

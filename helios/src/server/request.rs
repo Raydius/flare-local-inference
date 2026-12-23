@@ -2194,7 +2194,7 @@ mod tests {
             assert_eq!(item.geometry.patches, 16);
             assert_eq!(item.geometry.tokens, 4);
             let processed = item.materialize().unwrap();
-            let batch = packing::prepare(&config, handle, &processed, 0, feature_offset).unwrap();
+            let batch = packing::prepare(&config, handle, &processed, 0, feature_offset, config.contract.vision.patch_capacities[0]).unwrap();
             assert!(!batch.uploads().is_empty());
             feature_offset += item.geometry.tokens;
         }

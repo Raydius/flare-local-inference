@@ -5022,6 +5022,7 @@ SOURCE: /[\s\S]+/
             tokenizer: Default::default(),
             image_placeholder_token_id: Some(patch_id),
             image: None,
+            video: None,
         };
         let mut defaults = serde_json::Map::new();
         defaults.insert("add_generation_prompt".into(), json!(true));
