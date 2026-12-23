@@ -42,6 +42,7 @@ def _add_shared_preparation_arguments(
         else catalog_epilog(recipes=recipes, prog=prog)
     )
     subparser.add_argument("--official-source", metavar="URL", help="published checkpoint repository URL")
+    subparser.add_argument("--gpus", metavar="LIST", help=gpus_help)
     subparser.add_argument("--verbose", action="store_true", help="per-phase detail on stderr")
 
     params = RecipeParameters() if recipe is None else recipe.parameters
