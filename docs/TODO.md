@@ -42,13 +42,18 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       RTX PRO 6000; existing fork `WindowedPatch` cores at tags `13`/`12`/`13` continue loading
       while legacy pre-`v0.7.6-r1` tag-11/tag-12 cores remain refused.
 
+- [ ] Run `scripts/fork/replay_check.sh` with its real Helios test compile and both modes of
+      `scripts/fork/gate.sh` to completion. Their tests use stand-in `cargo`, `docker` and `uv`
+      commands; only the template preparation and the container check have run on a real image.
+      Remove when the next base move completes both ([FORK.md](../FORK.md), steps 8 and 9).
+
 - [ ] Run the checks the move to upstream `706fdae0f` (`v0.7.10` plus one commit) with recipes
       `92d9f7f3f` and FlashInfer `c0f8a318` (2026-12-23, `v0.7.10-r1`) did not run. Remove a line
       when its check passes on this base.
       - GPU and tensor-parallel suites (`FLARE_RUN_CUDA_TESTS=1`, `FLARE_RUN_TP_CUDA_TESTS=1`),
         skipped because the move's gate runs in CPU-only containers.
       - The `#[ignore]`d Helios tests requiring a CUDA device, exported core, or unmounted
-        checkpoint snapshot, and the gated `muse_spark` template.
+        checkpoint snapshot, and the `muse_spark` template, whose own repository is gated.
       - Container-environment failures that reproduce identically at baseline and gate
         (`selene`, `selene-manager`, `helios`, `flare-cli`, `flare-code`, core and recipes
         `pytest`), plus `FLARE_TEST_TEMPLATE_DIR` preparation for the gated templates.
@@ -64,7 +69,7 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       - GPU and tensor-parallel suites (`FLARE_RUN_CUDA_TESTS=1`, `FLARE_RUN_TP_CUDA_TESTS=1`),
         skipped because the move's gate runs in CPU-only containers.
       - The `#[ignore]`d Helios tests requiring a CUDA device, exported core, or unmounted
-        checkpoint snapshot, and the gated `muse_spark` template.
+        checkpoint snapshot, and the `muse_spark` template, whose own repository is gated.
       - The container-environment failures that reproduce identically at baseline and gate:
         `selene` (192 ids, `io_uring` blocked under default container seccomp), `selene-manager`
         (63 ids), `helios` (41 ids), `flare-cli` (1 id, root-writable `chmod 0555` test),
@@ -153,12 +158,11 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       `cargo-kani` is not installed on this host, and the move changed completion-vector and
       span validation paths. Remove when the harnesses run on the replayed tip.
 
-- [ ] Run `tests/frontend/prepare_templates.py` with a Hugging Face identity that can read
-      `meta-models/Muse-Spark-Open-816B-A42B-NVFP4`. That repository is gated: the move's run
-      returned 403 `GatedRepoError` for `chat_template.jinja` at revision `4239e4db`, and an
-      earlier unauthenticated run reported 401 Unauthorized, so the Muse Spark template cases
-      cannot run on upstream or on the fork. Remove when `FLARE_TEST_TEMPLATE_DIR` resolves for
-      Muse Spark and those tests pass.
+- [ ] Run the two Muse Spark checkpoint tests, `recipient_request_preparation_preserves_protocols_tools_and_continuation`
+      and `recipient_headers_constrain_checkpoint_answers_and_tool_recipients` in `helios/`. Both
+      are `#[ignore]`d and need `FLARE_MUSE_SPARK_SNAPSHOT` naming a directory with the model's
+      `tokenizer.json`; the first also reads `tokenizer_config.json` and the chat template, which
+      `scripts/fork/gate.sh` prepares from a public copy. Remove when both pass.
 
 - [ ] Run FlashInfer's kernel-family GPU tests and the Gated DeltaNet operator GPU tests on
       the pinned revision `52c07864`. Upstream #215 (`adb09a827`) accepts two value

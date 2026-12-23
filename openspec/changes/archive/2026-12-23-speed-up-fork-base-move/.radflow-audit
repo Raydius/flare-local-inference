@@ -1,0 +1,16 @@
+deltas 1
+standard cc599676983a0fb6b8b9c9b6f719cc0a6a7698a2
+c4d5bda07d6b0630ca29010824679eab955b73f2 FORK.md
+7bbf8083e909416e79496f3aa0d352c8b11a29eb README.md
+b7c49af4f6b676240c2fb1fb1648272b36dbb7bf docs/TODO.md
+3138a18c6d25de05746177392acb100c3455b132 openspec/changes/speed-up-fork-base-move/.openspec.yaml
+821a46ec1de50ba519471d787f5de5ee038fdc2d openspec/changes/speed-up-fork-base-move/design.md
+8977c37ec4b40c16b2eb8333905a6f46bb395cae openspec/changes/speed-up-fork-base-move/proposal.md
+e45ceb7d6ea3c643514fe6bfebb5fc0dd3df8112 openspec/changes/speed-up-fork-base-move/specs/fork-base-move/spec.md
+3b43d10cbfab9999cbe872d8877116b7c80c2d44 openspec/changes/speed-up-fork-base-move/tasks.md
+4cb63cafe65c87ca8ba566c1ffdcbf6c95c5454e scripts/fork/fork_line_survival.py
+a28394ead9181878d6b41cd061543c5fc9a9b8ea scripts/fork/gate.sh
+94ce9ac00a13447a2fe4167b673715cda6e95eca scripts/fork/rebase.sh
+15e2636778bb4b3efa8ee3489205c42f10a6f670 scripts/fork/replay_check.sh
+c646dfdb1beeb28fd55ff2dcdc58fc4a434dd508 tests/test_fork_gate.py
+9144aafb5e5dcf15c6f62630464cba8bf177c0be tests/test_fork_replay_check.py
