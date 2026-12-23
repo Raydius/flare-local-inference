@@ -30,16 +30,16 @@ The RTX 5060 Ti (16 GB, compute capability 12.0) has served cores exported on an
 
 | Use | On the RTX 5060 Ti | Basis |
 |---|---|---|
-| Serve a local core exported on an RTX PRO 6000 | Worked before the move to `c0c4f798` for cores that fit in 16 GB; not yet run on `e6ec8ebc0` | Elephant-1 cores served at 11,596 MiB (concurrency 4) and 10,428 MiB (concurrency 2) |
+| Serve a local core exported on an RTX PRO 6000 | Worked before the move to `c0c4f798` for cores that fit in 16 GB; not yet run on `d4d904ed8` (`v0.7.8-r1`) | Elephant-1 cores served at 11,596 MiB (concurrency 4) and 10,428 MiB (concurrency 2) |
 | Export a core | Not run on this card | Export names a core by the exporting card's GPU platform, and `platform_from_pci(0x2d04_10de)` returns `gb206` (`helios/src/core/naming.rs:103`, asserted at `:408`), so the "NVML reports unsupported GPU PCI id" stop at `heliopause/src/export/capture.rs:2292-2297` cannot fire for it. Every core this fork serves was exported on an RTX PRO 6000 |
 | `flare run <model>` from Hugging Face | Not run on this card | Hardware detection maps the card's PCI ID through the same list (`flare/src/hardware.rs:22,81-84`), so the "GPU <index> has unsupported PCI ID 0x2d0410de; specify --revision" refusal at `flare/src/hardware.rs:83-85` does not occur for it |
-| CUDA kernel and component tests | Works | Measured on FlashInfer `d0301ec6`; not re-run on `52c07864`, the revision both forks pin. On `d0301ec6`, FlashInfer's tests for the kernel families `qwen38` prepares passed apart from 13 upstream defects, and the `qwen38` fused-rotation CUDA tests passed (factor-4 YaRN included) |
+| CUDA kernel and component tests | Works | Measured on FlashInfer `d0301ec6`; not re-run on `c0f8a318`, the revision both forks pin. On `d0301ec6`, FlashInfer's tests for the kernel families `qwen38` prepares passed apart from 13 upstream defects, and the `qwen38` fused-rotation CUDA tests passed (factor-4 YaRN included) |
 
 - **Why a core moves between the cards.** Both report compute capability 12.0, which `ignition/planning.py` accepts as SM120, so prepared kernels and compiled forwards run on either.
 - **The bound it needs.** A core records the exporting card's persisting L2 cache size: 25,165,824 bytes on an RTX PRO 6000, against a 20,971,520-byte maximum here.
   Helios lowers the recorded size to the serving card's maximum on every context it configures; that bound is upstream's own code since `e12eb2a5` (#622), at `helios/src/runtime_core/mod.rs:177,190,215,1017,3586`, and the fork carries no patch of it.
 - **Loaded with the bound on upstream `59adc480f`, not with the fork's build.** A `flare` built from the branch of [PR #622](https://github.com/NVIDIA/hyperflare-inference/pull/622) loaded the Elephant-1 core `gb202-tp1-202611262358` on an RTX 5060 Ti and answered a request.
-  The fork's own build has loaded no core on this card, and no load has been re-run at `e6ec8ebc0` ([docs/TODO.md](docs/TODO.md)); that load exercised a context Helios creates, while the retained-primary-context and persistent-worker contexts are covered by upstream's four guard tests at `helios/src/runtime_core/mod.rs:9204-9392`.
+  The fork's own build has loaded no core on this card, and no load has been re-run at `d4d904ed8` (`v0.7.8-r1`) ([docs/TODO.md](docs/TODO.md)); that load exercised a context Helios creates, while the retained-primary-context and persistent-worker contexts are covered by upstream's four guard tests at `helios/src/runtime_core/mod.rs:9204-9392`.
 
 ## Active patches
 
@@ -71,7 +71,7 @@ The RTX 5060 Ti (16 GB, compute capability 12.0) has served cores exported on an
   - **Still needed:** Yes, kept — unpatched `d4d904ed8` / `00a856af7` carries neither `--recipe` nor `--draft-model` (`DraftModelParameters` absent from `00a856af7`).
 - **Full 1M native context, BF16 KV cache default, and `--draft-model` for `muse_glimmer`** — added 2026-12-22 · Prepared (recipes fork, `hyperflare_recipes/recipes/muse_glimmer/recipe.py`)
   - What it does: Raises `RECIPE.context` from `262,144` to the checkpoint's native `1,048,576`, defaults `kv_cache_dtype` to `"bf16"` (keeping `--kv-cache-dtype fp8` selectable), and wires `DraftModelParameters` (`--draft-model`) so `ignition export` loads the local `Muse-Glimmer-1.5-30B-NVFP4-assistant` folder offline. Qualified on RTX PRO 6000 (SM120, 96 GB) on `v0.7.8-r1`: exported `gb202-tp1-202612221008` (`21.9 GiB` model memory, `103` graphs, concurrency `16`, `71.2 GiB` / `43,872` pages / `5,615,616` BF16 KV tokens / `712` snapshots) and served live.
-  - **Still needed:** Yes, kept — upstream `6c3acae02` (#588) hardcodes `context=262_144`, defaults `kv_cache_dtype="fp8"` for 32 GiB GPUs, and declares no `DraftModelParameters`.
+  - **Still needed:** Yes, kept — upstream `6c3acae02` (#588) hardcodes `context=262_144`, defaults `kv_cache_dtype="fp8"` for 32 GiB GPUs, and declares no `DraftModelParameters`. 1M native context submitted upstream in [hyperflare-recipes PR #654](https://github.com/local-inference-lab/hyperflare-blackwell-recipes/pull/654).
 - **`--draft-model` for `qwen38` DFlash2 proposals** — added 2026-11-10 · Prepared (recipes fork, `hyperflare_recipes/recipes/qwen38`; the plan field and the rebuild record in `ignition/`)
   - What it does: `ignition export --recipe qwen38` with speculative method `dflash2` loads the DFlash2 draft from the `--draft-model` folder (`config.json`, `model.safetensors`) and downloads the pinned `incoai/Qwen3.8-Flash-Next-DFlash2` snapshot only without the flag.
   - **Still needed:** Yes, kept — unpatched recipes `00a856af7` has no `DraftModelParameters` and no `--draft-model` flag anywhere in `hyperflare_recipes/`.
