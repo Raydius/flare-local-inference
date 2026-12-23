@@ -110,6 +110,7 @@ def test_rebuild_bare_help_prints_without_core(capsys):
     assert "--max-concurrency" in out
     assert "--output" in out
     assert "--quant-mode" not in out
+    assert "--recipe" not in out
 
 
 def test_resolve_rebuild_model_matches_registered_and_rejects_unknown():
