@@ -880,14 +880,10 @@ class ParameterGroup:
                 if type(raw) not in (int, float):
                     raise UsageError(f"preparation manifest parameter {key!r} must be a number")
                 updates[dc_field.name] = float(raw)
-            elif vtype is str:
+            elif vtype is str or vtype is Path:
                 if not isinstance(raw, str):
                     raise UsageError(f"preparation manifest parameter {key!r} must be a string")
-                updates[dc_field.name] = raw
-            elif vtype is Path:
-                if not isinstance(raw, str):
-                    raise UsageError(f"preparation manifest parameter {key!r} must be a string")
-                updates[dc_field.name] = Path(raw)
+                updates[dc_field.name] = Path(raw) if vtype is Path else raw
             else:
                 updates[dc_field.name] = raw
         return updates
