@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 from collections.abc import Callable, Mapping, Sequence
+from pathlib import Path
 from dataclasses import dataclass, field, fields, replace
 from enum import Enum
 import re
@@ -883,6 +884,10 @@ class ParameterGroup:
                 if not isinstance(raw, str):
                     raise UsageError(f"preparation manifest parameter {key!r} must be a string")
                 updates[dc_field.name] = raw
+            elif vtype is Path:
+                if not isinstance(raw, str):
+                    raise UsageError(f"preparation manifest parameter {key!r} must be a string")
+                updates[dc_field.name] = Path(raw)
             else:
                 updates[dc_field.name] = raw
         return updates

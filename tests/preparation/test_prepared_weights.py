@@ -270,6 +270,20 @@ def test_recipe_parameters_from_manifest_hydrates_scopes_and_speculation():
         defaults.from_manifest({"online_mxfp8": "yes"})
 
 
+def test_from_manifest_restores_path_values():
+    @dataclass(frozen=True)
+    class _PathGroup(RecipeParameters):
+        draft_folder: Path | None = param(
+            None, flag="--draft-model", metavar="DIR", value_type=Path,
+            scope=ParameterScope.DEPLOYMENT, help="external draft model folder",
+        )
+
+    hydrated = _PathGroup().from_manifest({"draft_folder": "mydraft"})
+    assert isinstance(hydrated.draft_folder, Path)
+    assert hydrated.draft_folder == Path("mydraft")
+    assert hydrated.draft_folder / "config.json"  # Path arithmetic, not str
+
+
 def test_prepared_weight_importer_open_rejects_invalid_tp_and_rank_bounds():
     for bad_tp in (-1, 0, 1 << 32, True):
         with pytest.raises(ValueError, match="tensor_parallel must be a positive 32-bit integer"):
