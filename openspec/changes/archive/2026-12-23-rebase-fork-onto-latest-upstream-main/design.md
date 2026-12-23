@@ -1,0 +1,38 @@
+# Design — Rebase both forks onto the latest upstream/main
+
+## Approach
+
+Follow `FORK.md` "Moving to a newer upstream" steps 1–12 exactly; no other check counts. Freeze both targets by commit after a fresh fetch of both upstreams (core tip expected `706fdae0f`, recipes tip `92d9f7f3f` as fetched 2026-12-22 — the freeze records the actual tips, and a moved tip retargets the move). Back up `deploy`, every `patch/NN` branch and `base/current` in both forks as `backup/pre-rebase-<date>-*`, then replay each stack in its own `wt/rebase-fork-onto-latest-upstream-main` worktree with `scripts/fork/rebase.sh <frozen-sha>` run from a copy outside the worktree (`STACK_TIP` = the `wt/` branch; if the `wt/` branch still sits on `deploy`'s commit, run its documented `git rebase --onto <sha> base/current <tip> --update-refs` fallback directly). The range has one PTX rename and no directory split, so a single `--onto` per fork suffices; re-run the rename search on the frozen range before replaying and split only if a directory move appears. Record the upstream baseline at the frozen targets only, in a container from the image built from the replayed pair (FORK.md step 3 settings: memlock unlimited, 8 GiB shm, zstd, `UV_PROJECT_ENVIRONMENT` at the tree's own `.venv`, 14 GiB cap, `FLARE_TEST_TEMPLATE_DIR` filled one recipe per call). Resolve conflicts to both sides on upstream's structure with one log line per conflicted commit, commit-msg hook off on continues; regenerate `runtime_core_pb2.py` with protoc 36.2 from the merged proto alone, never hand-merge, never let rerere resolve it. Step-8 silent-merge checks (imports, untouched files, `range-diff`, upstream enumerations) precede the gate. The gate (step 9) must add no failing test id to the baseline; a fix commit rebuilds the image before the rerun counts. Then step-10 patch verdicts, step-11 release image handed to the operator, step-12 records. `deploy` and release tags move only after the operator reports exported cores serve — outside this change's tasks.
+
+Replay decisions the range forces (bomb-squad findings, all gated in tasks):
+
+- `ignition rebuild` + `--draft-model`: fix at the hydration boundary — restore `Path` values in `_manifest_field_updates` and exempt `DraftModelParameters.validate`'s folder check when `command == "rebuild"` (draft weights come from the `PreparedWeightCatalog`, not the local folder); add a round-trip test hydrating from `manifest_parameters` output.
+- `--recipe` / `--draft-model` on rebuild: keep fork flags export-only — add `--recipe` to `_add_preparation_base_arguments` only, never the shared function; assert `ignition rebuild --help` lists no `--recipe`. Re-implement the export prescan on the new `_prescan_tokens` `value_flags` mechanism.
+- `flare plan` flag placement: decide deliberately — either the three serving flags (`generation_defaults`, `chat_template`, `max_context_tokens`) stay on `Run` only (plan rejects them loudly) or they move to `ServerOptions` and `flare plan` must show each one's effect. No silent accept-and-ignore.
+- `--max-context-tokens`: record the load-time solver limitation in `patch/03`'s verdict until threaded into `LoadOptions`; probe that the flag does not shed concurrency or reserve full-context KV, or the verdict names the limitation.
+
+## External Review
+
+### Review Verdict
+
+Reviewer: rad-design-reviewer
+Verdict: PASS — freeze both SHAs, replay in disposable wt/ worktrees, single --onto per fork after confirming one rename/no split, prove with step-8 checks, baseline-versus-gate in one image built from the replayed pair. No design violation of the stated requirement.
+
+### Review Feedback
+
+Reviewer points recorded verbatim (condensed to one line each):
+- 1. "Freeze both targets by SHA — core `706fdae0f`, recipes `92d9f7f3f` — backup `deploy`, every `patch/NN`, and `base/current`, then replay only in disposable `wt/` worktrees. `deploy` moves last, so abandoning is deleting the worktree." — ACCEPTED: approach freezes by commit, backs up, replays on `wt/` branches, `deploy` moves last — serves "Pull the last upstream/main"
+- 2. "Silent proto bypass: the fork's `block_end_marker = 13` and upstream's `video = 7` live in different messages, so no conflict — but hand-merging or `rerere`-resolving the gencode drops one side. Regenerate with pinned `protoc` 36.2 only." — ACCEPTED: proto regen rule in approach and tasks — serves "Pull the last upstream/main"
+- 3. "Silent CLI bypass: upstream's new `rebuild` subcommand and rendezvous `PROTOCOL 6→7` can leave the fork's `--recipe` prescan and token forwarding unthreaded, with no textual conflict." — ACCEPTED: replay decisions for rebuild prescan and `--recipe` threading — serves "Pull the last upstream/main"
+- 4. "Silent server bypass: upstream HTTP/2 admission and L2 VRAM eviction edit the same `server/config.rs`/`runtime.rs`/`scheduler.rs` region as the fork's windowed-patch and `atomic_spans` changes." — ACCEPTED: step-8 silent-merge checks and conflict-log rule cover these paths — serves "Pull the last upstream/main"
+- 5. "Recipes: only six intersecting paths, but upstream's `TuningContract` rework of `linear.py` can silently override the fork's `supports()` gate." — ACCEPTED: step-8 check for `hyperflare_recipes/components/linear.py` — serves "Pull the last upstream/main"
+- 6. "Late failures: stale `uv.lock`/FlashInfer, an image built from the old pair, or an unexported SM80/SM86 core passes CPU tests yet fails the preparation-image build, the gate, or served export." — ACCEPTED: gate image built from replayed pair only, lock written once at top, release handed to operator for export — serves "Pull the last upstream/main"
+- 7. "Freezing both SHAs, replaying both stacks, and gating in an image built from the replayed pair is the right shape; a cheaper single-repo or host-CPU gate is not provable." — ACCEPTED: optimality conclusion adopted as the approach — serves "Pull the last upstream/main"
+
+## Bomb-squad findings
+
+- `ignition rebuild` crashes (TypeError) on any core exported with `--draft-model`: fork `DraftModelParameters.manifest_parameters` records the folder by name only, upstream #1278 `from_manifest` hydration restores the string as `folder`, then `validate` does `folder / name` — fixed: tasks 2.3 (Path restore + rebuild exemption + round-trip test) — serves "Pull the last upstream/main"
+- `--recipe` (and `--draft-model`) leak into `ignition rebuild` and are silently ignored if re-added to the shared preparation-arguments function (`ignition/cli/__init__.py:99`); `_prescan_rebuild` captures neither — fixed: tasks 2.3 (export-only flags, help-surface assertion, prescan on `value_flags`) — serves "Pull the last upstream/main"
+- `flare plan` silently ignores serving overrides if the replay puts `generation_defaults`/`chat_template`/`max_context_tokens` in `ServerOptions` (`flare-cli/src/cli.rs:1031`, `flare-cli/src/plan.rs:332`) — fixed: tasks 3.2 (recorded flag-placement decision + plan probe) — serves "Pull the last upstream/main"
+- `--max-context-tokens` never reaches the #1359 load-time concurrency/KV solver (`flare-cli/src/serving_overrides.rs:11` mutates post-`load_agreeing` config only; `helios/src/runtime_core/deployment_select/plan.rs:514,527` reads the prepared contract earlier) — fixed: tasks 3.2 (probe, or `patch/03` verdict records the limitation) — serves "Pull the last upstream/main"
+- Proto renumbering, queued-upload rename, flag enumerations, weight containers, tuning identities, acceptance estimates, image/frontend: hunt completed — no latent defects of these classes found (fork numbers 13/12 remain free; upstream dual-name matcher covers legacy cores)
