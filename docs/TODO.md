@@ -42,6 +42,22 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       RTX PRO 6000; existing fork `WindowedPatch` cores at tags `13`/`12`/`13` continue loading
       while legacy pre-`v0.7.6-r1` tag-11/tag-12 cores remain refused.
 
+- [ ] Run the checks the move to upstream `706fdae0f` (`v0.7.10` plus one commit) with recipes
+      `92d9f7f3f` and FlashInfer `c0f8a318` (2026-12-23, `v0.7.10-r1`) did not run. Remove a line
+      when its check passes on this base.
+      - GPU and tensor-parallel suites (`FLARE_RUN_CUDA_TESTS=1`, `FLARE_RUN_TP_CUDA_TESTS=1`),
+        skipped because the move's gate runs in CPU-only containers.
+      - The `#[ignore]`d Helios tests requiring a CUDA device, exported core, or unmounted
+        checkpoint snapshot, and the gated `muse_spark` template.
+      - Container-environment failures that reproduce identically at baseline and gate
+        (`selene`, `selene-manager`, `helios`, `flare-cli`, `flare-code`, core and recipes
+        `pytest`), plus `FLARE_TEST_TEMPLATE_DIR` preparation for the gated templates.
+      - Exports and served checks for every profile on the release image
+        (`local/flare-ignition:0.7.10-r1`), including the `patch/03`
+        `--max-context-tokens` load-time-solver limitation.
+      - GitHub Actions workflow runs for `.github/workflows/container.yml` and
+        `.github/workflows/release.yml` on tag `v0.7.10-r1`.
+
 - [ ] Run the checks the move to upstream `d4d904ed8` (`v0.7.8` plus thirteen commits) with recipes
       `00a856af7` and FlashInfer `c0f8a318` (2026-12-21, `v0.7.8-r1`) did not run. Remove a line
       when its check passes on this base.
