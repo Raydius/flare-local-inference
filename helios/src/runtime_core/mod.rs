@@ -16,6 +16,7 @@ pub use describe::InspectionOptions;
 pub mod address_space;
 mod va_guard;
 mod deployment_select;
+pub use deployment_select::plan;
 #[cfg(windows)]
 mod wddm;
 pub use deployment_select::{
@@ -24,7 +25,9 @@ pub use deployment_select::{
     SelectedDeployment, select_cluster_deployment,
 };
 mod device_memory;
-pub use device_memory::{DeviceCapability, NvmlDeviceIdentity, nvml_indices_match_cuda_order};
+pub use device_memory::{
+    DeviceCapability, NvmlDeviceIdentity, nvml_indices_match_cuda_order, probe_device_memory_class,
+};
 pub mod driver;
 mod engram;
 #[cfg(test)]
@@ -56,13 +59,15 @@ mod peer_access;
 mod persistent_worker;
 pub use persistent_worker::WorkerState;
 pub mod policy;
+pub use policy::DeviceMemoryClass;
 pub mod preparation;
 mod protection;
 mod protobuf;
 pub use protobuf::wire;
 pub use preparation::{
     PREPARATION_MANIFEST_VERSION, compatible_for_combine, compatible_for_weight_reuse,
-    from_legacy_rebuild_manifest, resolve_preparation, validate_preparation_manifest,
+    from_legacy_rebuild_manifest, preparation_json, resolve_preparation,
+    validate_preparation_manifest,
 };
 pub fn validate_sampling_defaults(value: &wire::DefaultSamplingParameters) -> crate::Result<()> {
     protobuf::sampling_defaults(value.clone()).map(|_| ())
@@ -98,7 +103,7 @@ pub use archive::{
     CoreFile, LegacyHeader, LegacyLayout, MAX_LEGACY_HEADER, MAX_LEGACY_INDEX, MAX_LEGACY_PAYLOAD,
     core_companions, is_snapshot_blob_name, read_legacy_header, validate_companion_filename,
 };
-pub use limits::{KvCacheExtend, KvCacheLimit, MemoryLimit, PoolMemoryLimit};
+pub use limits::{KvCacheExtend, KvCacheLimit, MemoryLimit, NumericMemoryLimit, PoolMemoryLimit};
 pub use model::{
     CacheAgreement, ClusterRank, NativeModel, RankNeeds, RoceSpec, core_cluster,
     core_requires_closed_ring_proxy, rank_needs, rank_ranges, reserve_bytes,
@@ -375,8 +380,8 @@ pub struct NativeResources {
     cold_wake_tuning_graphs: Vec<sleep::ColdWakeTuningGraph>,
     reservations: Vec<(u64, usize)>,
     execution: Option<protobuf::wire::Execution>,
-    // An integrated GPU (GB10) registers host memory without pinning it.
-    integrated: bool,
+    // Probed memory topology (`is_unified()` identifies unified-DRAM GPUs such as GB10).
+    memory_class: policy::DeviceMemoryClass,
     // Windows WDDM and devices lacking identity-addressed host registration back MappedHost via CUDA VMM.
     host_vmm: bool,
     events: HashMap<String, Handle>,
@@ -1003,7 +1008,7 @@ fn collect_tuning_exclusive_stateless_modules(
             early_modules.contains(module.name.as_str())
                 && !retained_modules.contains(module.name.as_str())
                 && module.globals.is_empty()
-                && module.name != crate::queued_copy::MODULE_NAME
+                && !crate::queued_copy::is_module_name(&module.name)
                 && codec_gpu_module != Some(module.name.as_str())
         })
         .map(|module| module.name.clone())
@@ -1647,7 +1652,10 @@ impl NativeResources {
                 cold_wake_tuning_graphs: Vec::new(),
                 reservations: vec![],
                 execution: core.execution.clone(),
-                integrated: integrated != 0,
+                memory_class: device_memory::probe_device_memory_class(
+                    integrated != 0,
+                    core.architecture,
+                ),
                 host_vmm,
                 events: HashMap::new(),
                 cache: None,
@@ -1988,7 +1996,7 @@ impl NativeResources {
         {
             let cancel = std::sync::atomic::AtomicBool::new(false);
             let (device_result, host_result) = std::thread::scope(|scope| {
-                let integrated = self.integrated;
+                let integrated = self.is_unified();
                 let existing = &self.allocations;
                 let cancel_ref = &cancel;
                 let host_worker = std::thread::Builder::new()
@@ -2134,7 +2142,7 @@ impl NativeResources {
             let cancel = std::sync::atomic::AtomicBool::new(false);
             let (mapped, pending) = unsafe {
                 prepare_mapped_host_vmas(
-                    self.integrated,
+                    self.is_unified(),
                     &self.peer_readers,
                     &self.allocations,
                     core,
@@ -2146,6 +2154,10 @@ impl NativeResources {
             unsafe { self.register_pending_mapped_host(core, pending, None, &cancel)? };
         }
         Ok(())
+    }
+
+    pub(super) const fn is_unified(&self) -> bool {
+        self.memory_class.is_unified()
     }
 
     fn peer_intervals(&self) -> Vec<(u64, u64)> {
@@ -2572,7 +2584,7 @@ impl NativeResources {
                 if self.unloaded_early_modules.contains(&module.name) {
                     let still_needed = active_surviving_modules.contains(module.name.as_str())
                         || !module.globals.is_empty()
-                        || module.name == crate::queued_copy::MODULE_NAME;
+                        || crate::queued_copy::is_module_name(&module.name);
                     if !still_needed {
                         phase.advance(1);
                         continue;

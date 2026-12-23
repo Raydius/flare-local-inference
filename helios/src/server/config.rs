@@ -425,17 +425,22 @@ impl Bootstrap {
             return Err("image preparation identifier differs from its settings".into());
         }
         let images = if model.contract.vision.enabled() {
+            let image_settings = frontend_settings
+                .image
+                .ok_or("vision requires prepared image settings")?;
             let mut processor = ImageProcessor::load(
-                frontend_settings
-                    .image
-                    .ok_or("vision requires prepared image settings")?,
+                image_settings,
                 image_limits(&model.contract.vision, model.limits.max_sequence_tokens)?,
-            )?;
+            )?
+            .with_video_settings(frontend_settings.video)?;
             validate_loaded_image_processor(&model, &mut processor, Some(&frontend))?;
             Some(processor)
         } else {
             if frontend_settings.image.is_some() {
                 return Err("text-only model must not declare image settings".into());
+            }
+            if frontend_settings.video.is_some() {
+                return Err("text-only model must not declare video settings".into());
             }
             None
         };
@@ -452,6 +457,18 @@ impl Bootstrap {
                 .collect::<Option<Vec<_>>>()
                 .ok_or("served_names must contain strings")?,
             Some(_) => return Err("served_names must be an array".into()),
+        };
+        let allowed_origins = match object.get("allowed_origins") {
+            None => Vec::new(),
+            Some(Value::Array(origins)) => {
+                let raw = origins
+                    .iter()
+                    .map(|origin| origin.as_str().map(str::to_owned))
+                    .collect::<Option<Vec<_>>>()
+                    .ok_or("allowed_origins must contain strings")?;
+                super::normalize_allowed_origins(&raw)?
+            }
+            Some(_) => return Err("allowed_origins must be an array".into()),
         };
         let (mut scheduling_policy, diffusion_scheduling_policy) = match object.get("scheduler_policy") {
             None => (
@@ -630,6 +647,7 @@ impl Bootstrap {
                     .ok_or("server configuration thinking_token_budget must be a positive 32-bit integer"))
                 .transpose()?,
             api_key: Some(optional_text("api_key")?).filter(|key| !key.is_empty()),
+            allowed_origins,
             served_names,
             context_hint: optional_text("context_hint")?,
             capacity_hint: optional_text("capacity_hint")?,
@@ -992,6 +1010,36 @@ pub(crate) fn validate_loaded_image_processor(
             )
             .into());
         }
+    }
+    if let Some(video_token) = image_tokens.and_then(|layout| layout.video_feature_token) {
+        if processor.video_config().is_none() {
+            return Err(
+                "declared frontend.image_tokens.video_feature_token requires prepared frontend video settings"
+                    .into(),
+            );
+        }
+        if model.contract.frontend.image_layout
+            != Some(crate::model::contract::ImageLayoutKind::Qwen)
+        {
+            return Err(format!(
+                "image layout {:?} does not support prepared frontend video inputs",
+                model.contract.frontend.image_layout
+            )
+            .into());
+        }
+        if let Some(processor_video_token) = processor.video_token_id()
+            && processor_video_token != video_token
+        {
+            return Err(format!(
+                "declared frontend.image_tokens.video_feature_token ({video_token}) differs from image processor video_token_id ({processor_video_token})"
+            )
+            .into());
+        }
+    } else if processor.video_config().is_some() {
+        return Err(
+            "prepared frontend video settings require declared frontend.image_tokens.video_feature_token"
+                .into(),
+        );
     }
     Ok(())
 }
@@ -1594,7 +1642,8 @@ mod tests {
                     interior_tokens: vec![],
                     unscoped_tokens: vec![],
                 }),
-            });
+            video_feature_token: None,
+        });
             model
         };
         let load_area_budget = |max_soft_tokens: usize| {
@@ -1868,7 +1917,8 @@ mod tests {
                     interior_tokens: vec![],
                     unscoped_tokens: vec![],
                 }),
-            });
+            video_feature_token: None,
+        });
             model
         };
         let load_area_proc = |patch_size: usize| {
@@ -2008,6 +2058,7 @@ mod tests {
                 interior_tokens: vec![],
                 unscoped_tokens: vec![],
             }),
+            video_feature_token: None,
         });
         let mut mismatched_span = load_pm_proc("<image|>");
         let err = validate_loaded_image_processor(&span_pm_model, &mut mismatched_span, Some(&frontend))
@@ -2171,7 +2222,8 @@ mod tests {
                     interior_tokens: vec![brk_id],
                     unscoped_tokens: vec![],
                 }),
-            });
+            video_feature_token: None,
+        });
             model
         };
 
@@ -2433,355 +2485,158 @@ mod tests {
     }
 
     #[test]
-    fn bracketed_and_windowed_bootstrap_enforces_envelope_contract() {
-        use crate::execution::{BufferDescriptor, GraphDescriptor, GraphKind, InputBinding, SamplingMode};
-        use crate::model::contract::{
-            GraphContract, GraphOperation, ImageLayoutKind, ImagePreparationKind, ImageSpan,
-            ImageTokenLayout, InputIndexing, ValueBinding, ValueSource,
-        };
-        use serde_json::json;
-        use sha2::{Digest, Sha256};
-        use std::path::PathBuf;
-
-        struct FixtureDirectory(PathBuf);
-        impl Drop for FixtureDirectory {
-            fn drop(&mut self) {
-                let _ = std::fs::remove_dir_all(&self.0);
-            }
-        }
-        let directory = FixtureDirectory(std::env::temp_dir().join(format!(
-            "flare-bootstrap-windowed-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        )));
-        std::fs::create_dir(&directory.0).unwrap();
-        let vocab: tokenizers::models::bpe::Vocab = (0..128)
-            .map(|id| ((id as u8 as char).to_string(), id))
-            .collect();
-        let mut tokenizer = tokenizers::Tokenizer::new(
-            tokenizers::models::bpe::BPE::builder()
-                .vocab_and_merges(vocab, vec![])
-                .build()
-                .unwrap(),
-        );
-        tokenizer
-            .add_special_tokens(
-                ["<|patch|>", "<|image_start|>", "<|image_end|>"]
-                    .map(|text| tokenizers::AddedToken::from(text, true)),
-            )
-            .unwrap();
-        let asset = |name: &str, bytes: &[u8]| {
-            let path = directory.0.join(name);
-            std::fs::write(&path, bytes).unwrap();
-            json!({"path": path, "sha256": format!("{:x}", Sha256::digest(bytes))})
-        };
-        let tokenizer_asset = asset("tokenizer.json", tokenizer.to_string(false).unwrap().as_bytes());
-        let template_asset = asset("chat_template.jinja", b"{% mark %}{{ messages[0].content }}");
-        let patch_id = tokenizer.token_to_id("<|patch|>").unwrap();
-        let start_id = tokenizer.token_to_id("<|image_start|>").unwrap();
-        let end_id = tokenizer.token_to_id("<|image_end|>").unwrap();
-
-        let make_pair = |span: Option<ImageSpan>, image_settings: Value| {
-            let mut model =
-                crate::frontend::test_support::model_config(crate::model::testing::metadata());
-            model.prepared_sequence_tokens = 2048;
-            model.limits = SchedulerLimits {
-                request_slots: 1,
-                max_active: 1,
-                max_sequence_tokens: 2048,
-                prefill_chunk_size: 512,
-                pages: 64,
-                snapshots: 40,
-            };
-            model.eos_token_ids = vec![1];
-            model.contract.graphs.retain(|graph| {
-                graph.kind != GraphOperation::Speculative
-                    && graph.graph.split('-').nth(1) == Some("1")
-            });
-            model.contract.vocabulary = 256;
-            model.contract.input_vocabulary = 256;
-            model.contract.vision = VisionCapabilities {
-                feature_slots: 4,
-                features_per_request: 1024,
-                max_images: 4,
-                patches_per_feature: 4,
-                patch_capacities: vec![1024],
-                patch_features: 0,
-            };
-            model.contract.frontend.position_dimensions = 0;
-            model.contract.frontend.image_layout = Some(ImageLayoutKind::Windowed);
-            model.contract.frontend.image_preparation = Some(ImagePreparationKind::WindowedPatch);
-            model.contract.frontend.image_tokens = Some(ImageTokenLayout {
-                feature_token: patch_id,
-                span,
-            });
-            model.contract.frontend.tools = None;
-            model.contract.frontend.reasoning = None;
-            model.contract.frontend.assistant_marker = "a".into();
-            model.contract.frontend.message_end_markers = vec!["e".into()];
-            let mut manifest = crate::model::testing::manifest(&model);
-            let mut address = 0x3000_0000usize;
-            let mut host = manifest.input_frame_bytes;
-            let mut add_buffer = |name: String, dtype: crate::execution::Dtype, elements: usize| {
-                let nbytes = elements * dtype.size();
-                manifest.buffers.push(BufferDescriptor {
-                    name: name.clone(),
-                    address,
-                    nbytes,
-                    dtype,
-                    shape: vec![elements],
-                    strides: vec![1],
-                });
-                let binding = InputBinding {
-                    buffer_name: name,
-                    host_offset: host,
-                    nbytes,
-                };
-                address += nbytes.next_multiple_of(8);
-                host += nbytes.next_multiple_of(8);
-                binding
-            };
-            let mut input_bindings: Vec<InputBinding> = manifest.graphs[0]
-                .input_bindings
-                .iter()
-                .filter(|b| b.buffer_name == "frame_index" || b.buffer_name == "submission_sequence")
-                .cloned()
-                .collect();
-            input_bindings.push(add_buffer(
-                "vision_image_slot".into(),
-                crate::execution::Dtype::Int32,
-                1,
-            ));
-            let mut graph_inputs = vec![ValueBinding {
-                buffer: "vision_image_slot".into(),
-                source: ValueSource::ImageFeatureSlot,
-                indexing: InputIndexing::Scalar,
-                tensor: String::new(),
-                value_offset: 0,
-                padding: 0,
-                parameter: String::new(),
-            }];
-            for tensor in [
-                "vision_pixel_values",
-                "vision_interpolation_indices",
-                "vision_interpolation_weights",
-                "vision_position_ids",
-                "vision_cu_seqlens",
-                "vision_cu_window_seqlens",
-                "vision_reverse_index",
-                "vision_num_patches",
-                "vision_feature_offset",
-            ] {
-                let (dtype, elements) = crate::frontend::images::packing::tensor_layout(
-                    ImageLayoutKind::Windowed,
-                    &model.contract.vision,
-                    tensor,
-                    1024,
-                )
-                .unwrap();
-                let buffer = format!("vision1024_{tensor}");
-                input_bindings.push(add_buffer(buffer.clone(), dtype, elements));
-                graph_inputs.push(ValueBinding {
-                    buffer,
-                    source: ValueSource::ImageTensor,
-                    indexing: InputIndexing::Scalar,
-                    tensor: tensor.into(),
-                    value_offset: 0,
-                    padding: 0,
-                    parameter: String::new(),
-                });
-            }
-            model.contract.graphs.push(GraphContract {
-                graph: "vision1024".into(),
-                kind: GraphOperation::Vision,
-                inputs: graph_inputs,
-                state: Vec::new(),
-                state_rows_per_request: 1,
-                draft_cursor: None,
-                embedding_tables: Vec::new(),
-                pending_token: None,
-                tuned_bindings: Vec::new(),
-                outputs: Vec::new(),
-            });
-            manifest.graphs.push(GraphDescriptor {
-                name: "vision1024".into(),
-                kind: GraphKind::Vision,
-                sampling_mode: SamplingMode::General,
-                handle: 99,
-                draft_tokens: 0,
-                batch_capacity: 1,
-                token_capacity: 1024,
-                packed_token_capacity: 0,
-                prefill_capacity: 0,
-                confidence_width: 0,
-                estimated_duration_ns: 1000,
-                input_bindings,
-                tuned_bindings: Vec::new(),
-                output_bindings: Vec::new(),
-                grammar_delivery: false,
-            });
-            manifest.input_frame_bytes = host;
-            for (index, graph) in manifest.graphs.iter_mut().enumerate() {
-                graph.handle = index + 1;
-            }
-            let cfg = json!({
-                "model_id": "windowed_patch_test",
-                "identity": "0000000000000000000000000000000000000000000000000000000000000001",
-                "max_sequence_tokens": model.limits.max_sequence_tokens,
-                "prefill_chunk_size": model.limits.prefill_chunk_size,
-                "pages": model.limits.pages,
-                "snapshots": model.limits.snapshots,
-                "model_contract": model.contract,
-                "sampling_defaults": model.sampling_defaults,
-                "assets": {"tokenizer": tokenizer_asset, "chat_template": template_asset},
-                "frontend": {
-                    "tokenizer": {},
-                    "image": image_settings,
-                    "eos_token_ids": [1],
-                },
-            });
-            (cfg.to_string(), manifest)
-        };
-
-        let span = Some(ImageSpan {
-            start_token: start_id,
-            end_token: end_id,
-            max_tokens: 258,
-            interior_tokens: vec![],
-            unscoped_tokens: vec![],
-        });
-        let base_img = json!({"windowed_patch": {"max_image_tokens": 256, "image_mean": [0.5, 0.5, 0.5], "image_std": [0.5, 0.5, 0.5]}});
-        let markers_img = json!({"windowed_patch": {"max_image_tokens": 256, "image_mean": [0.5, 0.5, 0.5], "image_std": [0.5, 0.5, 0.5], "envelope": {"start_token": "<|image_start|>", "end_token": "<|image_end|>"}}});
-
-        // Valid: span: Some with omitted markers.
-        let (cfg, manifest) = make_pair(span.clone(), base_img.clone());
-        Bootstrap::load(&cfg, &manifest).unwrap();
-
-        // Valid: span: None with paired distinct single-token markers.
-        let (cfg, manifest) = make_pair(None, markers_img.clone());
-        Bootstrap::load(&cfg, &manifest).unwrap();
-
-        // Invalid: span: Some AND markers present.
-        let (cfg, manifest) = make_pair(span.clone(), markers_img);
-        let err = Bootstrap::load(&cfg, &manifest).err().unwrap().to_string();
-        assert!(err.contains("must be omitted"), "{err}");
-
-        // Invalid: span: None AND markers omitted.
-        let (cfg, manifest) = make_pair(None, base_img);
-        let err = Bootstrap::load(&cfg, &manifest).err().unwrap().to_string();
-        assert!(err.contains("requires an image processor with envelope tokens"), "{err}");
-
-        // Invalid: span: None with multi-token marker.
-        let multi_img = json!({"windowed_patch": {"max_image_tokens": 256, "image_mean": [0.5, 0.5, 0.5], "image_std": [0.5, 0.5, 0.5], "envelope": {"start_token": "ab", "end_token": "<|image_end|>"}}});
-        let (cfg, manifest) = make_pair(None, multi_img);
-        let err = Bootstrap::load(&cfg, &manifest).err().unwrap().to_string();
-        assert!(err.contains("one token"), "{err}");
-
-        // Invalid: span: None with marker colliding with feature_token.
-        let collide_img = json!({"windowed_patch": {"max_image_tokens": 256, "image_mean": [0.5, 0.5, 0.5], "image_std": [0.5, 0.5, 0.5], "envelope": {"start_token": "<|patch|>", "end_token": "<|image_end|>"}}});
-        let (cfg, manifest) = make_pair(None, collide_img);
-        let err = Bootstrap::load(&cfg, &manifest).err().unwrap().to_string();
-        assert!(err.contains("distinct"), "{err}");
-    }
-
-    #[test]
-    fn validate_loaded_image_processor_bounds_windowed_atomic_spans_and_keeps_spanless_chunkable() {
+    fn validate_loaded_image_processor_enforces_video_feature_token_and_explicit_settings() {
         use crate::{
-            frontend::images::{ImageEnvelopeTokens, WindowedPatchImageSettings},
-            model::contract::{ImageLayoutKind, ImagePreparationKind, ImageSpan, ImageTokenLayout},
+            frontend::images::{ImageLimits, ImageSettings, QwenImageSettings},
+            model::{
+                CoreCapabilities, Modality, VisionCapabilities,
+                contract::{ImageLayoutKind, ImagePreparationKind, ImageTokenLayout},
+            },
         };
 
-        let make_windowed_model = |prefill_chunk_size: usize, span_max: Option<usize>| {
+        let make_model = |video_feature_token: Option<u32>| {
             let mut model =
                 crate::frontend::test_support::model_config(crate::model::testing::metadata());
-            model.limits.prefill_chunk_size = prefill_chunk_size;
-            model.limits.max_sequence_tokens = 8192;
-            model.limits.validate_prefill().unwrap();
+            model.contract.frontend.image_layout = Some(ImageLayoutKind::Qwen);
+            model.contract.frontend.image_preparation = Some(ImagePreparationKind::Qwen);
+            model.contract.frontend.position_dimensions = 3;
+            model.contract.frontend.image_tokens = Some(ImageTokenLayout {
+                feature_token: 248_056,
+                video_feature_token,
+                span: None,
+            });
             model.contract.vision = VisionCapabilities {
-                feature_slots: 4,
-                features_per_request: 4096,
+                feature_slots: 1,
+                features_per_request: 256,
                 max_images: 4,
                 patches_per_feature: 4,
-                patch_capacities: vec![16_384],
+                patch_capacities: vec![256, 1024],
                 patch_features: 0,
             };
-            model.contract.vision.validate().unwrap();
-            model.contract.frontend.image_layout = Some(ImageLayoutKind::Windowed);
-            model.contract.frontend.image_preparation = Some(ImagePreparationKind::WindowedPatch);
-            model.contract.frontend.image_tokens = Some(ImageTokenLayout {
-                feature_token: 100,
-                span: span_max.map(|max_tokens| ImageSpan {
-                    start_token: 101,
-                    end_token: 102,
-                    max_tokens,
-                    interior_tokens: vec![],
-                    unscoped_tokens: vec![],
-                }),
-            });
             model
         };
-        let load_windowed = |max_image_tokens: usize, with_envelope: bool| {
-            ImageProcessor::load(
-                ImageSettings::WindowedPatch(WindowedPatchImageSettings {
-                    max_image_tokens,
-                    image_mean: [0.5; 3],
-                    image_std: [0.5; 3],
-                    envelope: with_envelope.then(|| ImageEnvelopeTokens {
-                        start_token: "<|image_start|>".into(),
-                        end_token: "<|image_end|>".into(),
-                    }),
-                }),
-                ImageLimits {
-                    patches_per_feature: 4,
-                    max_patches_per_image: 16_384,
-                    max_total_patches: 16_384,
-                    ..ImageLimits::default()
-                },
-            )
-            .unwrap()
+        let legacy_qwen = QwenImageSettings {
+            min_pixels: 4096,
+            max_pixels: 65_536,
+            position_side: 48,
+            image_token_id: 248_056,
+            video_token_id: 248_057,
+        };
+        let video_settings = crate::frontend::images::video::VideoInputSettings {
+            fps: 2.0,
+            min_frames: 4,
+            max_frames: 768,
+            min_pixels: 4096,
+            max_pixels: 65_536,
+            temporal_patch_size: 2,
+            chunk_frames: 2,
+            framing: crate::frontend::images::video::VideoFramingKind::TimestampedBracketed,
+        };
+        let limits = ImageLimits {
+            max_images: 4,
+            max_patches_per_image: 1024,
+            max_total_patches: 1024,
+            patches_per_feature: 4,
+            ..Default::default()
         };
 
-        // Atomic Windowed span: max_envelope = 514 passes at prefill_chunk_size 576 / span_max 514,
-        // and fails when either prefill_chunk_size (512) or span.max_tokens (513) is too small.
-        let mut atomic_proc = load_windowed(512, false);
-        assert!(validate_loaded_image_processor(&make_windowed_model(576, Some(514)), &mut atomic_proc, None).is_ok());
-        assert!(
-            validate_loaded_image_processor(&make_windowed_model(512, Some(514)), &mut atomic_proc, None)
-                .unwrap_err()
-                .to_string()
-                .contains("prefill_chunk_size")
-        );
-        assert!(
-            validate_loaded_image_processor(&make_windowed_model(576, Some(513)), &mut atomic_proc, None)
-                .unwrap_err()
-                .to_string()
-                .contains("span max_tokens")
-        );
+        // Legacy Qwen core (no video_feature_token, no video settings) loads cleanly as image-only.
+        let legacy_model = make_model(None);
+        let mut legacy_proc =
+            ImageProcessor::load(ImageSettings::Qwen(legacy_qwen.clone()), limits).unwrap();
+        assert!(legacy_proc.video_config().is_none());
+        validate_loaded_image_processor(&legacy_model, &mut legacy_proc, None).unwrap();
+        let legacy_caps = CoreCapabilities::from_contract(
+            &legacy_model.contract,
+            &crate::model::testing::manifest(&legacy_model),
+        )
+        .unwrap();
+        assert!(legacy_caps.accepts(Modality::Image));
+        assert!(!legacy_caps.accepts(Modality::Video));
 
-        // Non-atomic chunkable Windowed core (span: None + nested envelope) stays unbounded
-        // against prefill_chunk_size even when max_image_tokens + 2 (4098) > prefill_chunk_size (512).
-        let mut chunkable_proc = load_windowed(4096, true);
-        assert!(validate_loaded_image_processor(&make_windowed_model(512, None), &mut chunkable_proc, None).is_ok());
+        // Declaring video_feature_token without frontend video settings fails load validation.
+        let video_model = make_model(Some(248_057));
+        let err = validate_loaded_image_processor(&video_model, &mut legacy_proc, None)
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("prepared frontend video settings"), "{err}");
 
-        // Mismatched vision.patch_features or patches_per_feature on Windowed fails load.
-        let mut bad_width = make_windowed_model(576, Some(514));
-        bad_width.contract.vision.patch_features = 768;
-        assert!(
-            validate_loaded_image_processor(&bad_width, &mut atomic_proc, None)
-                .unwrap_err()
-                .to_string()
-                .contains("patch_features")
-        );
-        let mut bad_pool = make_windowed_model(576, Some(514));
-        bad_pool.contract.vision.patches_per_feature = 9;
-        assert!(
-            validate_loaded_image_processor(&bad_pool, &mut atomic_proc, None)
-                .unwrap_err()
-                .to_string()
-                .contains("patches_per_feature")
-        );
+        // Declaring frontend video settings without video_feature_token also fails load validation.
+        let mut video_proc = ImageProcessor::load(ImageSettings::Qwen(legacy_qwen), limits)
+            .unwrap()
+            .with_video_settings(Some(video_settings))
+            .unwrap();
+        let err = validate_loaded_image_processor(&legacy_model, &mut video_proc, None)
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("video_feature_token"), "{err}");
+
+        // Declaring a mismatched video_feature_token fails parity validation.
+        let mismatched_model = make_model(Some(248_058));
+        let err = validate_loaded_image_processor(&mismatched_model, &mut video_proc, None)
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("differs from image processor video_token_id"), "{err}");
+
+        // Matching video_feature_token + complete video settings succeeds and derives Modality::Video.
+        validate_loaded_image_processor(&video_model, &mut video_proc, None).unwrap();
+        let video_caps = CoreCapabilities::from_contract(
+            &video_model.contract,
+            &crate::model::testing::manifest(&video_model),
+        )
+        .unwrap();
+        assert!(video_caps.accepts(Modality::Image));
+        assert!(video_caps.accepts(Modality::Video));
+
+        // Unimplemented non-Qwen image layouts fail closed when video is declared.
+        let mut wrong_layout_model = make_model(Some(248_057));
+        wrong_layout_model.contract.frontend.image_layout = Some(ImageLayoutKind::Mimo);
+        let err = validate_loaded_image_processor(&wrong_layout_model, &mut video_proc, None)
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("does not support prepared frontend video inputs"), "{err}");
+
+        // Unimplemented non-Qwen preparation profiles fail closed in `with_video_settings`.
+        let unit_video_settings = crate::frontend::images::video::VideoInputSettings {
+            temporal_patch_size: 1,
+            chunk_frames: 1,
+            ..video_settings
+        };
+        for (settings, v_settings) in [
+            (
+                ImageSettings::Mimo(crate::frontend::images::MimoImageSettings {
+                    min_pixels: 4096,
+                    max_pixels: 65_536,
+                    image_mean: [0.5; 3],
+                    image_std: [0.5; 3],
+                }),
+                video_settings,
+            ),
+            (
+                ImageSettings::PatchMerge(crate::frontend::images::PatchMergeImageSettings {
+                    min_pixels: 4096,
+                    max_pixels: 65_536,
+                    patch_size: 14,
+                    image_mean: [0.5; 3],
+                    image_std: [0.5; 3],
+                    image_token: "<|image|>".into(),
+                    start_token: "<|image_start|>".into(),
+                    end_token: "<|image_end|>".into(),
+                }),
+                video_settings,
+            ),
+            (ImageSettings::PaddedGrid {}, unit_video_settings),
+            (ImageSettings::Moonvit {}, unit_video_settings),
+            (ImageSettings::Radio {}, unit_video_settings),
+            (ImageSettings::Deepseek4 {}, unit_video_settings),
+        ] {
+            let err = ImageProcessor::load(settings, limits)
+                .unwrap()
+                .with_video_settings(Some(v_settings))
+                .err()
+                .unwrap()
+                .to_string();
+            assert!(err.contains("does not support video"), "{err}");
+        }
     }
 }

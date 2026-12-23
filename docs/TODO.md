@@ -42,6 +42,22 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       RTX PRO 6000; existing fork `WindowedPatch` cores at tags `13`/`12`/`13` continue loading
       while legacy pre-`v0.7.6-r1` tag-11/tag-12 cores remain refused.
 
+- [ ] Run the checks the move to upstream `706fdae0f` (`v0.7.10` plus one commit) with recipes
+      `92d9f7f3f` and FlashInfer `c0f8a318` (2026-12-23, `v0.7.10-r1`) did not run. Remove a line
+      when its check passes on this base.
+      - GPU and tensor-parallel suites (`FLARE_RUN_CUDA_TESTS=1`, `FLARE_RUN_TP_CUDA_TESTS=1`),
+        skipped because the move's gate runs in CPU-only containers.
+      - The `#[ignore]`d Helios tests requiring a CUDA device, exported core, or unmounted
+        checkpoint snapshot, and the gated `muse_spark` template.
+      - Container-environment failures that reproduce identically at baseline and gate
+        (`selene`, `selene-manager`, `helios`, `flare-cli`, `flare-code`, core and recipes
+        `pytest`), plus `FLARE_TEST_TEMPLATE_DIR` preparation for the gated templates.
+      - Exports and served checks for every profile on the release image
+        (`local/flare-ignition:0.7.10-r1`), including the `patch/03`
+        `--max-context-tokens` load-time-solver limitation.
+      - GitHub Actions workflow runs for `.github/workflows/container.yml` and
+        `.github/workflows/release.yml` on tag `v0.7.10-r1`.
+
 - [ ] Run the checks the move to upstream `d4d904ed8` (`v0.7.8` plus thirteen commits) with recipes
       `00a856af7` and FlashInfer `c0f8a318` (2026-12-21, `v0.7.8-r1`) did not run. Remove a line
       when its check passes on this base.
@@ -438,8 +454,17 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       context when loaded, in the Helios memory plan, or establish that no
       prepared b12x kernel loads that path. See runtime-core-design.md.
 
-- [ ] Implement the recipe importer that validates a prepared-weight catalog and
+- [ ] Publish Orbit rank files through the shared model cache in
+      helios/src/core/cache.rs. The agent stores them in its own range store,
+      flare-cli/src/core_cache.rs, so peer serving receivers do not read rank
+      data staged by flare orbit push. See core-format-design.md and orbit.md.
+
+- [x] Implement the recipe importer that validates a prepared-weight catalog and
       the core rebuild command designed in runtime-core-design.md.
+
+- [ ] Implement multi-host core rebuild (`--ranks > 1`) and `Recipe.rebuild`
+      callbacks in external recipe packages (`hyperflare-recipes`) consuming
+      `PreparedWeightImporter`. See runtime-core-design.md.
 
 - [ ] Run the host offload isolation measurements for the memory tier and the
       composite store with `qualify/host_cache_isolation.py` in
@@ -745,6 +770,16 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       programmatic edge annotations, compare token ids against the same model
       exported without the option, and record the nsys same-stream overlap. Close
       when the overlap is above the run-to-run noise and the token ids match.
+
+- [ ] Qualify hardware NVDEC MP4 decoding and live `flare run` video serving on
+      an exported Qwen VL core declaring `image_tokens.video_feature_token` and
+      `FrontendSettings.video` (`VideoInputSettings`), including
+      `FLARE_RUN_CUDA_TESTS=1` test
+      `frontend::images::video::tests::nvdec_probes_and_decodes_h264_mp4_on_gpu`
+      plus end-to-end `/v1/chat/completions` `video_url` serving, and measure
+      CPU NV12-to-RGB8 conversion plus bicubic resize latency on target hardware.
+      Close when live GPU NVDEC decode, live Qwen VL `video_url` serving, and
+      conversion latency measurements are recorded.
 
 - [ ] Diagnose why batched `AsyncTransfer` H2D copies (`cuMemcpyBatchAsync_v2` in
       `helios/src/async_transfer/worker.rs`) hang on Windows, fix the underlying

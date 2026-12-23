@@ -306,6 +306,7 @@ mod tests {
         )
         .unwrap();
         let layout = ImageTokenLayout {
+            video_feature_token: None,
             feature_token: image_id,
             span: Some(ImageSpan {
                 start_token: start_id,
@@ -401,6 +402,7 @@ mod tests {
         )
         .unwrap();
         let layout = ImageTokenLayout {
+            video_feature_token: None,
             feature_token: image_id,
             span: None,
         };
@@ -481,6 +483,7 @@ mod tests {
         .unwrap();
 
         let span_layout = ImageTokenLayout {
+            video_feature_token: None,
             feature_token: image_id,
             span: Some(ImageSpan {
                 start_token: start_id,
@@ -491,6 +494,7 @@ mod tests {
             }),
         };
         let spanless_layout = ImageTokenLayout {
+            video_feature_token: None,
             feature_token: image_id,
             span: None,
         };
@@ -502,11 +506,13 @@ mod tests {
         // span: Some with colliding feature_token == start_token -> rejected.
         let colliding = ImageTokenLayout {
             feature_token: start_id,
+                video_feature_token: None,
             span: span_layout.span.clone(),
         };
         assert!(resolve_layout_envelope(&frontend, Some(&without_markers), Some(&colliding)).is_err());
         // span: None with processor start_token colliding with feature_token -> rejected.
         let colliding_spanless = ImageTokenLayout {
+            video_feature_token: None,
             feature_token: start_id,
             span: None,
         };

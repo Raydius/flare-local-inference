@@ -105,6 +105,20 @@ fn fanout_prompt_hash(incoming: &Incoming) -> u64 {
     hasher.finish()
 }
 
+/// Escapes a caller-supplied prefix-cache salt when it collides with a reserved
+/// internal namespace prefix, matching `Prompt::derive_cache_salt` for text prompts.
+pub(crate) fn escape_raw_cache_salt(salt: Option<&str>) -> Option<std::borrow::Cow<'_, str>> {
+    let salt = salt.filter(|s| !s.is_empty())?;
+    if salt.starts_with(SPEECH_CACHE_SALT_PREFIX) || salt.starts_with(RAW_CACHE_SALT_ESCAPE_PREFIX)
+    {
+        Some(std::borrow::Cow::Owned(format!(
+            "{RAW_CACHE_SALT_ESCAPE_PREFIX}{salt}"
+        )))
+    } else {
+        Some(std::borrow::Cow::Borrowed(salt))
+    }
+}
+
 impl Prompt {
     pub(crate) fn cache_salt(&self) -> Option<&str> {
         self.cache_salt.as_deref().filter(|s| !s.is_empty())
@@ -117,13 +131,10 @@ impl Prompt {
     /// without allocating.
     pub(crate) fn derive_cache_salt(&self) -> Option<String> {
         if self.data.language_index.is_none() && self.data.audio_reference.is_none() {
-            return self
-                .cache_salt()
-                .filter(|salt| {
-                    salt.starts_with(SPEECH_CACHE_SALT_PREFIX)
-                        || salt.starts_with(RAW_CACHE_SALT_ESCAPE_PREFIX)
-                })
-                .map(|salt| format!("{RAW_CACHE_SALT_ESCAPE_PREFIX}{salt}"));
+            return match escape_raw_cache_salt(self.cache_salt()) {
+                Some(std::borrow::Cow::Owned(escaped)) => Some(escaped),
+                _ => None,
+            };
         }
         use sha2::{Digest, Sha256};
         let mut hasher = Sha256::new();
@@ -1344,6 +1355,11 @@ pub struct WakeReport {
 
 enum AdminCommand {
     CacheReset(mpsc::SyncSender<Result<crate::execution::CacheResetReport>>),
+    EvictPrefixBranch {
+        histories: Vec<crate::cache::PrefixHistory>,
+        retain_up_to_tokens: u64,
+        reply: Option<mpsc::SyncSender<Result<crate::execution::CacheEvictionReport>>>,
+    },
     Sleep {
         level: crate::execution::SleepLevel,
         timeout: std::time::Duration,
@@ -1609,6 +1625,18 @@ fn collect_async_transfer_health(
         }
     }
     checks
+}
+
+pub(super) fn apply_image_preparation_shutdown(
+    shutdown: &mut Shutdown,
+    image_shutdown: Shutdown,
+) {
+    if !image_shutdown.drained {
+        shutdown.drained = false;
+    }
+    if shutdown.error.is_none() {
+        shutdown.error = image_shutdown.error;
+    }
 }
 
 pub(super) fn apply_sleep_undrained_shutdown(
@@ -1955,7 +1983,7 @@ impl ModelRuntime {
         let worker_input_store = input_store.clone();
         let config = Arc::new(config);
         let (sender, receiver) = mpsc::sync_channel(queue_capacity);
-        let (admin_tx, admin_rx) = mpsc::sync_channel(4);
+        let (admin_tx, admin_rx) = mpsc::sync_channel(32);
         let (ready_tx, ready_rx) = mpsc::sync_channel(1);
         let stop = Arc::new(AtomicBool::new(false));
         let healthy = Arc::new(AtomicBool::new(false));
@@ -2219,7 +2247,15 @@ impl ModelRuntime {
                     Error::execution(ExecutionError::Closed, "model runtime stopped")
                 });
                 worker.fail_all(&final_error);
+                let mut image_shutdown = Shutdown {
+                    drained: true,
+                    error: None,
+                };
+                if let Some(mut image_preparation) = worker.image_preparation.take() {
+                    image_preparation.close(&mut image_shutdown);
+                }
                 let mut shutdown = executor.close();
+                apply_image_preparation_shutdown(&mut shutdown, image_shutdown);
                 apply_sleep_undrained_shutdown(
                     &mut shutdown,
                     worker
@@ -2502,6 +2538,34 @@ impl ModelRuntime {
     pub fn reset_cache(&self) -> Result<crate::execution::CacheResetReport> {
         self.admin_request(AdminCommand::CacheReset)
     }
+    /// Eagerly evict unpinned GPU prefix-cache checkpoints along the branch(es) matching
+    /// `histories` strictly beyond `retain_up_to_tokens` and notify any attached host store.
+    pub fn evict_prefix_branch(
+        &self,
+        histories: Vec<crate::cache::PrefixHistory>,
+        retain_up_to_tokens: u64,
+    ) -> Result<crate::execution::CacheEvictionReport> {
+        self.admin_request(|reply| AdminCommand::EvictPrefixBranch {
+            histories,
+            retain_up_to_tokens,
+            reply: Some(reply),
+        })
+    }
+    /// Fire-and-forget variant of [`Self::evict_prefix_branch`] used by abort/cancel cleanup paths.
+    pub fn evict_prefix_branch_detached(
+        &self,
+        histories: Vec<crate::cache::PrefixHistory>,
+        retain_up_to_tokens: u64,
+    ) {
+        if !self.healthy() || histories.is_empty() {
+            return;
+        }
+        let _ = self.admin_tx.send(AdminCommand::EvictPrefixBranch {
+            histories,
+            retain_up_to_tokens,
+            reply: None,
+        });
+    }
     /// Drain native execution and Selene transfers, evict GPU KV, and release VMM physical backing.
     pub fn sleep(
         &self,
@@ -2742,6 +2806,19 @@ impl Drop for ModelRuntime {
     }
 }
 
+pub(super) fn classify_image_preparation_error(error: Error) -> Error {
+    match error {
+        Error::Admission(_) => error,
+        Error::Execution(ExecutionError::Drain(_)) => {
+            error.admission_context(AdmissionError::Unavailable)
+        }
+        Error::Frontend(crate::FrontendError::ImageDecode(_)) => {
+            error.admission_context(AdmissionError::Image)
+        }
+        other => other,
+    }
+}
+
 pub(super) type ImagePreparationJob = (
     RequestHandle,
     crate::frontend::images::PreparedImageInput,
@@ -2756,6 +2833,7 @@ pub(super) struct ImagePreparation {
     sender: Option<mpsc::SyncSender<ImagePreparationJob>>,
     receiver: Option<mpsc::Receiver<ImagePreparationResult>>,
     stop: Arc<AtomicBool>,
+    undrained: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
 }
 
@@ -2764,7 +2842,9 @@ impl ImagePreparation {
         let (sender, jobs) = mpsc::sync_channel::<ImagePreparationJob>(1);
         let (results, receiver) = mpsc::sync_channel(1);
         let stop = Arc::new(AtomicBool::new(false));
+        let undrained = Arc::new(AtomicBool::new(false));
         let worker_stop = stop.clone();
+        let worker_undrained = undrained.clone();
         let thread = thread::spawn(move || {
             while let Ok((handle, image, cancelled)) = jobs.recv() {
                 if worker_stop.load(Ordering::Acquire) {
@@ -2783,6 +2863,9 @@ impl ImagePreparation {
                         )),
                     }
                 };
+                if matches!(prepared, Err(Error::Execution(ExecutionError::Drain(_)))) {
+                    worker_undrained.store(true, Ordering::Release);
+                }
                 if results.send((handle, prepared)).is_err() {
                     break;
                 }
@@ -2792,6 +2875,7 @@ impl ImagePreparation {
             sender: Some(sender),
             receiver: Some(receiver),
             stop,
+            undrained,
             thread: Some(thread),
         }
     }
@@ -2808,6 +2892,43 @@ impl ImagePreparation {
     ) -> std::result::Result<ImagePreparationResult, mpsc::TryRecvError> {
         self.receiver.as_ref().unwrap().try_recv()
     }
+
+    pub(super) fn has_undrained_work(&self) -> bool {
+        self.undrained.load(Ordering::Acquire)
+    }
+
+    pub(super) fn note_drain_error(&self, error: &Error) {
+        if matches!(error, Error::Execution(ExecutionError::Drain(_))) {
+            self.undrained.store(true, Ordering::Release);
+        }
+    }
+
+    pub(super) fn close(&mut self, shutdown: &mut Shutdown) {
+        self.stop.store(true, Ordering::Release);
+        self.sender.take();
+        self.receiver.take();
+        if let Some(thread) = self.thread.take()
+            && thread.join().is_err()
+        {
+            self.undrained.store(true, Ordering::Release);
+            shutdown.drained = false;
+            if shutdown.error.is_none() {
+                shutdown.error = Some(Error::execution(
+                    ExecutionError::Worker,
+                    "image preparation thread panicked during shutdown",
+                ));
+            }
+        }
+        if self.undrained.load(Ordering::Acquire) {
+            shutdown.drained = false;
+            if shutdown.error.is_none() {
+                shutdown.error = Some(Error::execution(
+                    ExecutionError::Drain,
+                    "image preparation left a CUDA stream undrained",
+                ));
+            }
+        }
+    }
 }
 
 impl Drop for ImagePreparation {
@@ -2815,8 +2936,10 @@ impl Drop for ImagePreparation {
         self.stop.store(true, Ordering::Release);
         self.sender.take();
         self.receiver.take();
-        if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
+        if let Some(thread) = self.thread.take()
+            && thread.join().is_err()
+        {
+            self.undrained.store(true, Ordering::Release);
         }
     }
 }
@@ -3379,6 +3502,36 @@ impl<'a> Worker<'a> {
                 let _ = reply.send(result);
                 Ok(())
             }
+            AdminCommand::EvictPrefixBranch {
+                histories,
+                retain_up_to_tokens,
+                reply,
+            } => {
+                if self.sleeping_level().is_some() {
+                    if let Some(reply) = reply {
+                        let _ = reply.send(Ok(crate::execution::CacheEvictionReport::default()));
+                    }
+                    return Ok(());
+                }
+                // Reap any recently dropped cancellation flags so cancelled branch
+                // requests unpin their checkpoints before branch eviction runs.
+                if self.drain_and_reap()?.is_break() {
+                    if let Some(reply) = reply {
+                        let _ = reply.send(Ok(crate::execution::CacheEvictionReport::default()));
+                    }
+                    return Ok(());
+                }
+                let _ = self.poll_kv_migration(executor)?;
+                let result = self
+                    .scheduler
+                    .evict_prefix_branch(&histories, retain_up_to_tokens);
+                self.flush_store_evictions();
+                self.update_metrics();
+                if let Some(reply) = reply {
+                    let _ = reply.send(result);
+                }
+                Ok(())
+            }
             AdminCommand::Sleep {
                 level,
                 timeout,
@@ -3418,6 +3571,12 @@ impl<'a> Worker<'a> {
                 }
             }
         }
+    }
+
+    fn has_undrained_image_preparation(&self) -> bool {
+        self.image_preparation
+            .as_ref()
+            .is_some_and(ImagePreparation::has_undrained_work)
     }
 
     fn handle_sleep<E: RuntimeExecutor>(
@@ -3471,6 +3630,12 @@ impl<'a> Worker<'a> {
                 ));
             }
             // Level 1 -> Level 2 downgrade while already sleeping.
+            if self.has_undrained_image_preparation() {
+                return Err(Error::execution(
+                    ExecutionError::Drain,
+                    "cannot enter VMM GPU sleep after image preparation left a CUDA stream undrained",
+                ));
+            }
             if controller.defers_wake_tuning() != executor.coordinates_wake_tuning() {
                 return Err(Error::admission(
                     AdmissionError::Invalid,
@@ -3538,6 +3703,7 @@ impl<'a> Worker<'a> {
             })
             || self.scheduler.diffusion_active_count() > 0
             || self.scheduler.diffusion_retiring_count() > 0
+            || self.preparing_image.is_some()
             || executor.outstanding() > 0
             || self.kv_migration.is_some()
         {
@@ -3596,6 +3762,12 @@ impl<'a> Worker<'a> {
                     thread::sleep(std::time::Duration::from_millis(1));
                 }
             }
+        }
+        if self.has_undrained_image_preparation() {
+            return Err(Error::execution(
+                ExecutionError::Drain,
+                "cannot enter VMM GPU sleep after image preparation left a CUDA stream undrained",
+            ));
         }
         // Validate peer ranks once idle BEFORE draining Selene / evicting GPU KV cache or
         // unmapping any memory.
@@ -4155,6 +4327,9 @@ impl<'a> Worker<'a> {
                 }
             };
             let (handle, prepared) = result;
+            if let Err(ref error) = prepared {
+                worker.note_drain_error(error);
+            }
             let slot = handle.slot as usize;
             if let Some(active) = self
                 .active
@@ -4174,7 +4349,9 @@ impl<'a> Worker<'a> {
                         self.preparing_image = None;
                         self.scheduler.cancel(handle)?;
                         let active = self.clear_active_slot(slot).unwrap();
-                        active.incoming.fail(error);
+                        active
+                            .incoming
+                            .fail(classify_image_preparation_error(error));
                     }
                 }
             } else if let Some(active_diff) = self
@@ -4197,13 +4374,16 @@ impl<'a> Worker<'a> {
                         self.preparing_image = None;
                         let _ = self.scheduler.cancel_diffusion(handle);
                         let removed = self.omni.as_mut().unwrap().active[slot].take().unwrap();
-                        removed.incoming.fail(error);
+                        removed
+                            .incoming
+                            .fail(classify_image_preparation_error(error));
                         self.metrics.failed.fetch_add(1, Ordering::Relaxed);
                     }
                 }
             } else {
                 if self.preparing_image == Some(handle) {
                     self.preparing_image = None;
+                    progress = true;
                 }
                 continue;
             }

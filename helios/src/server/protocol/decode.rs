@@ -121,6 +121,7 @@ fn plain_parts(value: &Value, protocol: Protocol) -> Result<Vec<Part>> {
             "text" | "input_text" | "output_text" => Ok(Part::Text(field(part, "text")?.into())),
             "image_url" => Ok(Part::Image(field(&part["image_url"], "url")?.into())),
             "input_image" => Ok(Part::Image(field(part, "image_url")?.into())),
+            "video_url" => Ok(Part::Video(field(&part["video_url"], "url")?.into())),
             "image" if protocol == Protocol::Messages => {
                 let source = &part["source"];
                 if field(source, "type")? != "base64" {
@@ -1496,8 +1497,7 @@ mod native_prompt_tests {
                     max_pixels: 65536,
                     position_side: 48,
                     image_token_id: token(placeholder),
-                    video_token_id: token("<|video_pad|>"),
-                })
+                    video_token_id: token("<|video_pad|>"), ..Default::default() })
             } else {
                 ImageSettings::Moonvit {}
             };
@@ -1520,7 +1520,8 @@ mod native_prompt_tests {
             config.contract.frontend.image_tokens = Some(ImageTokenLayout {
                 feature_token: token(placeholder),
                 span: None,
-            });
+            video_feature_token: None,
+        });
             config.contract.frontend.rejected_tokens.clear();
             let mut marked_image = image.clone();
             marked_image["cache_control"] = json!({"type":"ephemeral"});
@@ -4157,6 +4158,7 @@ SOURCE: /[\s\S]+/
             eos_token_ids: vec![tokenizer.token_to_id("</s>").unwrap()],
             template_encoding: TemplateEncoding::TokenSegments,
             image: None,
+            video: None,
         };
         let frontend = Frontend::load_with_settings(
             FrontendAssets {
@@ -4869,6 +4871,7 @@ SOURCE: /[\s\S]+/
             tokenizer: Default::default(),
             image_placeholder_token_id: None,
             image: None,
+            video: None,
         };
         let frontend = Frontend::load_with_settings(
             FrontendAssets {
@@ -5019,6 +5022,7 @@ SOURCE: /[\s\S]+/
             tokenizer: Default::default(),
             image_placeholder_token_id: Some(patch_id),
             image: None,
+            video: None,
         };
         let mut defaults = serde_json::Map::new();
         defaults.insert("add_generation_prompt".into(), json!(true));
