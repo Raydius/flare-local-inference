@@ -77,7 +77,9 @@ say "All branches between ${BASE_REF} and ${STACK_TIP} will advance (--update-re
 if git rebase --onto "${resolved_sha}" "${BASE_REF}" "${STACK_TIP}" --update-refs; then
   git tag -f "${BASE_REF}" "${resolved_sha}" >/dev/null
   say "Success. ${BASE_REF} now points at ${new_base_arg} (${resolved_sha:0:12})."
-  say "Next: build + verify, then push:"
+  say "Next: check the replay before building anything (FORK.md, step 8):"
+  say "  replay_check.sh ${old_sha:0:12} ${tip_sha:0:12} ${resolved_sha:0:12} ${STACK_TIP}"
+  say "Then build + verify, and push:"
   say "  git push origin --force-with-lease 'patch/*' ${STACK_TIP}"
   say "  git push origin -f ${BASE_REF}"
 else
