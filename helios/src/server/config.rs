@@ -1161,6 +1161,31 @@ pub(crate) fn validate_loaded_image_processor(
     if let Some(resolved) = sliced_canvas_tokens {
         processor.set_sliced_canvas_tokens(resolved);
     }
+    if let Some(layout) = model.contract.frontend.image_layout {
+        use crate::model::contract::ImageLayoutKind;
+        match layout {
+            ImageLayoutKind::Bracketed
+            | ImageLayoutKind::RowBroken
+            | ImageLayoutKind::SlicedCanvas => {}
+            ImageLayoutKind::Qwen
+            | ImageLayoutKind::Mimo
+            | ImageLayoutKind::Deepseek
+            | ImageLayoutKind::DeepseekRowMajor
+            | ImageLayoutKind::Moonvit
+            | ImageLayoutKind::Step
+            | ImageLayoutKind::Radio
+            | ImageLayoutKind::Glm
+            | ImageLayoutKind::ClassToken => {
+                let expected = crate::frontend::images::packing::pixel_row_width(layout, vision)?;
+                if width != expected {
+                    return Err(format!(
+                        "image layout patch width ({expected}) differs from image processor ({width})"
+                    )
+                    .into());
+                }
+            }
+        }
+    }
     if let Some(resolved) = glm_markers {
         processor.set_glm_markers(resolved);
     }
