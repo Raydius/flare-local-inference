@@ -34,7 +34,7 @@ LCM_SHARDS = 4
 # terminal shows; none changes the prepared model.
 NOT_REPRODUCED = frozenset({
     "--help", "--config", "--verbose", "--no-weights", "--reuse-weights", "--publisher-key", "--repo-id",
-    "--official-source", "--tuning-gpus", "--transfer-streams", "--rendezvous",
+    "--official-source", "--tuning-gpus", "--compile-gpus", "--transfer-streams", "--rendezvous",
     # A unified export compares payloads it has already assembled; the comparison is not part of a core.
     "--fail-on-divergence",
     # The parent's staging directory; a rebuilt command exports into the shared model cache instead.
