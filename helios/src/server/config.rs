@@ -952,23 +952,12 @@ pub(crate) fn validate_loaded_image_processor(
             )
             .into());
         }
-    } else {
-        if let Some(layout) = model.contract.frontend.image_layout {
-            let expected = crate::frontend::images::packing::pixel_row_width(layout, vision)?;
-            if width != expected {
-                return Err(format!(
-                    "image layout patch width ({expected}) differs from image processor ({width})"
-                )
-                .into());
-            }
-        }
-        if vision.patch_features != 0 && width != vision.patch_features {
-            return Err(format!(
-                "image preparation patch width ({width}) differs from prepared vision.patch_features ({})",
-                vision.patch_features
-            )
-            .into());
-        }
+    } else if vision.patch_features != 0 && width != vision.patch_features {
+        return Err(format!(
+            "image preparation patch width ({width}) differs from prepared vision.patch_features ({})",
+            vision.patch_features
+        )
+        .into());
     }
     if let Some(expected_pooling) = processor.expected_patches_per_feature()
         && vision.patches_per_feature != expected_pooling
@@ -1152,6 +1141,18 @@ pub(crate) fn validate_loaded_image_processor(
             "prepared frontend video settings require declared frontend.image_tokens.video_feature_token"
                 .into(),
         );
+    }
+    if !bracketed
+        && !row_broken
+        && let Some(layout) = model.contract.frontend.image_layout
+    {
+        let expected = crate::frontend::images::packing::pixel_row_width(layout, vision)?;
+        if width != expected {
+            return Err(format!(
+                "image layout patch width ({expected}) differs from image processor ({width})"
+            )
+            .into());
+        }
     }
     if let Some(resolved) = glm_markers {
         processor.set_glm_markers(resolved);
