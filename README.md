@@ -16,6 +16,37 @@ This page lists each active and retired patch, what it does, and whether upstrea
 | Prepared core | [`raydollete/Qwen3.8-Flash-Next-HyperFlare-A16-Abliterated-1M`](https://huggingface.co/raydollete/Qwen3.8-Flash-Next-HyperFlare-A16-Abliterated-1M), exported with `v0.3.2-r2`; it has not been loaded on `v0.7.10-r1` ([docs/TODO.md](docs/TODO.md)) |
 | Base-move record | `base/current` and the `backup/pre-rebase-<date>-*` tags in both forks, the verdicts below, and the checks a move did not run in [docs/TODO.md](docs/TODO.md) ([FORK.md](FORK.md#moving-to-a-newer-upstream) step 12) |
 
+## Muse Glimmer 1.5 with steering
+
+This fork can export a Muse Glimmer 1.5 30B core with a steering sidecar built in, so one core serves both the stock and the steered model. Upstream recipes `92d9f7f3f` cannot: the support comes from [hyperflare-recipes PR #689](https://github.com/local-inference-lab/hyperflare-recipes/pull/689), which was open and unmerged on 2026-12-26 and is backported in the recipes fork's `deploy` branch.
+
+**Export.** With the recipes fork's `deploy` branch installed, pass the sidecar to `ignition export`:
+
+```sh
+ignition export <checkpoint-dir> \
+  --draft-model <draft-dir> \
+  --mtp-draft-tokens 15 \
+  --max-concurrency 16 \
+  --steering-sidecar <sidecar>.safetensors
+```
+
+- `<checkpoint-dir>` is a local copy of `meta-models/Muse-Glimmer-1.5-30B-NVFP4`, and `<draft-dir>` the `meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant` DFlash2 draft.
+- The sidecar is a schema-v2 `post_o_proj` file. The tested one is `steering/cobalt-muse-glimmer-lda-v2.safetensors` from the `JMNI-Labs/Muse-Glimmer-1.5-30B-Cobalt-FLARE` repository.
+- BF16 KV cache and the 1,048,576-token context are this fork's defaults and need no flag.
+- The sidecar and the draft length are fixed at export; changing either needs a new export.
+
+**Use.** Steering is off by default. Set it per request with `steering_scale`, from 0.0 (stock) to 1.0 (fully steered):
+
+```json
+{"core_parameters": {"steering_scale": 1.0}}
+```
+
+To change the default for every request, start the server with `flare run ... --core-parameter steering_scale=1.0`.
+
+**Tested.** On 2026-12-26 this was exported and served on an RTX PRO 6000 (96 GB). Speed was the same with steering off and on (226.6 and 225.6 tok/s), and requests at different scales did not share prefix-cache entries. It was not compared side by side with a core exported without the sidecar. The tested image, `0.7.10-r2`, was built locally; `v0.7.10-r1`, the current release, does not include this patch.
+
+The full patch record is under [Active patches](#active-patches).
+
 ## How to read the patch list
 
 - **Verdict.** Each active patch states whether it is still needed on the base: *kept*, or *adapted* when it was also fitted to a mechanism upstream added. Each retired patch says what replaced it, usually an upstream commit.
