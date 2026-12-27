@@ -13,10 +13,11 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       exclusion in `runtime_core/stack_limit.rs` as a proven portable bound or
       allowing automatic sizing to lower a printf-bearing core's recorded limit.
 
-- [ ] Extend `Execution.grammar_delivery` to multi-rank single-host TP and
-      multi-host RoCE topologies (removing the single-rank load-time rejection in
-      `helios/src/runtime_core/model.rs` and verifying multi-GPU mask delivery and
-      teardown on real TP hardware).
+- [ ] Qualify `Execution.grammar_delivery` on a two-host RoCE deployment with an
+      exported multi-host TP core (single-host multi-GPU TP and multi-GPU socket
+      parallel mask replication/teardown are implemented and verified on multi-GPU
+      CUDA hardware; cross-host RoCE fabric latency and end-to-end exported TP
+      core serving remain to be measured on a two-host pair).
 
 - [ ] Run end-to-end `flare run <core> --prefix-cache-memory <size> --prefix-cache-disk <dir>`
       A/B startup timing checks against `main` under Linux THP `enabled=madvise,
@@ -581,11 +582,6 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
 - [ ] Qualify x86_64 RoCE serving on RDMA hardware; its coverage is functional,
       over Soft-RoCE. See multi-host.md.
 
-- [ ] Decide whether flare orbit run passes the operator's --transfer-streams to
-      serving ranks. It passes 1 unless prestaging or fetching from a node other
-      than rank zero (flare-cli/src/orbit/controller.rs), while orbit.md gives a
-      default of 8.
-
 - [ ] Qualify the remaining Windows serving configurations on RTX Spark N1X:
       concurrent generation, where Qwen3.8 27B requests can emit EOS early and
       tests/server/test_scheduler.py does not pass in full; repeatable loading
@@ -607,6 +603,16 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       inference, flare-app.exe on a machine without the development environment,
       transfer interruption, switching under load, accessibility, and recovery
       from sleep or GPU reset. See flare-winui/README.md.
+
+- [ ] Distinguish untracked Hugging Face downloads from measured zero counts in
+      CLI and WinUI discovery. Revisit ranking before the shared catalog's
+      50-result limit so missing statistics do not bury cores. Verify display
+      and ordering with untracked, zero and positive counts.
+
+- [ ] Propose a Hyperflare download counting rule in Hugging Face's library
+      registry (`huggingface/huggingface.js`, `packages/tasks/src/model-libraries.ts`).
+      Use the primary `model.safetensors` file and verify that a core download
+      counts once without counting each companion or checkpoint shard.
 
 - [ ] Qualify WinUI Serving GPU selection on a host with two CUDA GPUs. Load a
       single-GPU core on GPU 1, save a different selection while serving, reload,
