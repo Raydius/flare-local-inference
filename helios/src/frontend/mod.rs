@@ -1581,6 +1581,11 @@ impl Frontend {
         self.json_template_support().response_format_json_schema
     }
 
+    /// Whether passing `response_format` alters the template suffix after the last user message.
+    pub(crate) fn response_format_alters_suffix(&self) -> bool {
+        self.json_template_support().response_format_alters_suffix
+    }
+
     /// Whether a Jinja chat template natively reacts to `response_format = "json_object"`.
     pub fn renders_json_object_format(&self) -> bool {
         self.json_template_support().json_object

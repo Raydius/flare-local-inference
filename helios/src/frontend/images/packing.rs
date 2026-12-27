@@ -1428,7 +1428,7 @@ mod tests {
         };
 
         let chunk = make_images([1, 4, 4], 16, 4);
-        let batch = prepare(&config, handle, &chunk, 0, 12).unwrap();
+        let batch = prepare(&config, handle, &chunk, 0, 12, 1024).unwrap();
         let uploads = batch.uploads();
         let bytes = |name: &str| -> &[u8] {
             &uploads
@@ -1456,7 +1456,7 @@ mod tests {
             make_images([1, 4, 4], 32, 8),
         ] {
             assert!(
-                prepare(&config, handle, &bad, 0, 0).is_err(),
+                prepare(&config, handle, &bad, 0, 0, 1024).is_err(),
                 "expected invalid GLM vision extent to fail for {:?}",
                 bad.geometry[0].grid_thw
             );

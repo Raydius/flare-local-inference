@@ -23113,6 +23113,7 @@ fn host_full_two_tier_vmm_proactive_and_admission_demotion_evict_colder_host_and
                     prompt,
                     message_boundaries: vec![],
                     conditioning: vec![],
+                    atomic_spans: vec![],
                     max_new_tokens: 0,
                     grammar_constrained: false,
                     prompt_logprobs: false,

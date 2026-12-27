@@ -412,7 +412,7 @@ impl PreparedImageInput {
             | Profile::PatchMerge(_)
             | Profile::DeepSeek4
             | Profile::DeepseekRowMajor(_)
-            | Profile::Glm
+            | Profile::Glm(_)
             | Profile::AreaBudget(_)
             | Profile::MaxSidePatchMerge(_) => false,
         };
@@ -430,7 +430,7 @@ impl PreparedImageInput {
             | Profile::Moonvit
             | Profile::Step
             | Profile::Radio
-            | Profile::Glm
+            | Profile::Glm(_)
             | Profile::PaddedGrid
             | Profile::AreaBudget(_)
             | Profile::MaxSidePatchMerge(_) => {

@@ -523,7 +523,9 @@ fn prepare_inference_inner(
             .all(|tool| crate::grammar::strict::valid_wire_ident(&tool.native_name()));
     // A call requirement constrains the wire format, not the argument schema. Keep
     // completion-time validation alone when the request cannot use a tool grammar.
+    // Compaction runs unconstrained, so never compile a forced tool-choice grammar for it.
     let constrain_choice = require_call
+        && !opts.compaction
         && raw.is_none()
         && opts.token_stops.is_empty()
         && !opts.ignore_eos
@@ -1071,27 +1073,33 @@ pub(super) fn template_inputs<'a>(
     let mut options = opts.template.clone();
     let mut system_schema = None;
     if !preserve_prefix_choice {
+        let skip_response_format_suffix =
+            opts.compaction && frontend.response_format_alters_suffix();
         match &opts.constraint {
             Some(Constraint::Json(schema)) => {
                 if frontend.renders_json_schema() {
                     options.insert("json_schema".into(), schema.clone());
                 } else if schema.is_object() && frontend.renders_response_format_json_schema() {
-                    options.insert(
-                        "response_format".into(),
-                        serde_json::json!({
-                            "type": "json_schema",
-                            "json_schema": {
-                                "schema": schema,
-                            },
-                        }),
-                    );
+                    if !skip_response_format_suffix {
+                        options.insert(
+                            "response_format".into(),
+                            serde_json::json!({
+                                "type": "json_schema",
+                                "json_schema": {
+                                    "schema": schema,
+                                },
+                            }),
+                        );
+                    }
                 } else {
                     system_schema = Some(schema.clone());
                 }
             }
             Some(Constraint::JsonObject) => {
                 if frontend.renders_json_object_format() || !shared_lowering {
-                    options.insert("response_format".into(), "json_object".into());
+                    if !skip_response_format_suffix {
+                        options.insert("response_format".into(), "json_object".into());
+                    }
                 } else {
                     system_schema = Some(serde_json::json!({"type":"object"}));
                 }
@@ -2813,6 +2821,7 @@ mod tests {
                 &processed,
                 0,
                 chunk.feature_range.start,
+                1024,
             )
             .unwrap();
             assert!(!batch.uploads().is_empty());
@@ -3147,3 +3156,265 @@ mod tml_tests;
 #[cfg(test)]
 #[path = "request/clamp_tests.rs"]
 mod clamp_tests;
+
+#[cfg(test)]
+mod compaction_tests {
+    use super::*;
+    use crate::frontend::{Asset, Frontend, FrontendAssets, FrontendSettings, PromptEncoder, TemplateEncoding};
+    use crate::grammar::GrammarCompiler;
+    use crate::server::inference::{Constraint, Input, Message, Options, Part, Request, Role, Tool, ToolChoice};
+    use serde_json::json;
+    use sha2::{Digest, Sha256};
+
+    fn build_frontend(tag: &str, template: &str, specials: &[&str]) -> (Frontend, Vec<u32>) {
+        let root = std::env::temp_dir().join(format!(
+            "flare-compaction-guard-{tag}-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let tokenizer = crate::grammar::tests::byte_tokenizer_with_special(specials);
+        let asset = |name: &str, bytes: &[u8]| {
+            let path = root.join(name);
+            std::fs::write(&path, bytes).unwrap();
+            Asset {
+                range: None,
+                path,
+                sha256: format!("{:x}", Sha256::digest(bytes)),
+            }
+        };
+        let mut eos_ids = vec![tokenizer.token_to_id("<eos>").unwrap()];
+        if let Some(eot) = tokenizer.token_to_id("<|eot|>") {
+            eos_ids.push(eot);
+        }
+        let settings = FrontendSettings {
+            prompt_encoder: PromptEncoder::Jinja,
+            image_placeholder_token_id: None,
+            tokenizer: Default::default(),
+            eos_token_ids: eos_ids.clone(),
+            template_encoding: TemplateEncoding::Text,
+            image: None,
+            video: None,
+        };
+        let frontend = Frontend::load_with_settings(
+            FrontendAssets {
+                tokenizer: asset("tokenizer.json", tokenizer.to_string(false).unwrap().as_bytes()),
+                tokens: Default::default(),
+                chat_template: Some(asset("chat_template.jinja", template.as_bytes())),
+            },
+            json!({"add_generation_prompt": true})
+                .as_object()
+                .unwrap()
+                .clone(),
+            &settings,
+        )
+        .unwrap();
+        std::fs::remove_dir_all(&root).unwrap();
+        (frontend, eos_ids)
+    }
+
+    #[test]
+    fn compaction_skips_forced_atem_tool_grammar() {
+        const TEMPLATE: &str = concat!(
+            "{%- for m in messages -%}",
+            "<|start|>{{ m.role }}<|message|>{{ m.content }}<|eot|>{%- mark -%}",
+            "{%- endfor -%}",
+            "{%- if add_generation_prompt | default(true) -%}<|start|>assistant{%- endif -%}"
+        );
+        let (frontend, eos_ids) =
+            build_frontend("atem", TEMPLATE, &["<|start|>", "<|message|>", "<|eom|>", "<|eot|>"]);
+
+        let mut config =
+            crate::frontend::test_support::model_config(crate::model::testing::metadata());
+        config.eos_token_ids = eos_ids;
+        config.contract.vocabulary = frontend.tokenizer().get_vocab_size(true);
+        config.contract.input_vocabulary = config.contract.vocabulary;
+        config.contract.frontend = crate::model::contract::FrontendContract {
+            tools: Some(crate::model::contract::ToolParser {
+                kind: crate::model::contract::ToolParserKind::Atem,
+                wrapping_newlines: 0,
+                tag_separator: String::new(),
+                open: String::new(),
+                close: String::new(),
+                args_marker: String::new(),
+                call_id_marker: String::new(),
+            }),
+            reasoning: Some(crate::model::contract::ReasoningParser {
+                kind: crate::model::contract::ReasoningParserKind::RecipientHeaders,
+                open: "<|start|>assistant to=self<|message|>".into(),
+                close: "<|eom|>".into(),
+                wrapping_newlines: 0,
+                terminal_markers: vec![],
+            }),
+            image_preparation: None,
+            image_layout: None,
+            rejected_tokens: vec![],
+            position_dimensions: 0,
+            assistant_marker: "<|start|>assistant".into(),
+            message_end_markers: vec!["<|eom|>".into(), "<|eot|>".into()],
+            prefix_boundary: None,
+            image_tokens: None,
+            speech: None,
+            reasoning_effort: None,
+            block_end_marker: vec![],
+        };
+        let delimiters =
+            crate::model::reasoning_delimiter_tokens(&frontend, &config.contract.frontend).unwrap();
+        let compiler = GrammarCompiler::new(
+            frontend.tokenizer(),
+            config.contract.vocabulary,
+            &config.eos_token_ids,
+            &delimiters,
+        )
+        .unwrap();
+
+        let make_request = |compaction: bool| Request {
+            input: Input::Conversation(vec![Message {
+                role: Role::User,
+                parts: vec![Part::Text("Summarize state.".into())],
+                phase: None,
+            }]),
+            checkpoint_hints: vec![],
+            options: Options {
+                compaction,
+                ..Options::default()
+            },
+            tools: vec![Tool {
+                name: "lookup".into(),
+                namespace: None,
+                namespace_description: None,
+                description: "Look up a fact".into(),
+                parameters: json!({"type": "object", "properties": {"q": {"type": "string"}}}),
+                raw_parameters: None,
+                declared_parameters: true,
+                defer_loading: false,
+                strict: false,
+                custom: false,
+                grammar: None,
+            }],
+            tool_choice: ToolChoice::Required,
+            parallel_tool_calls: true,
+            choices: 1,
+        };
+
+        // Normal turn compiles the forced ATEM grammar.
+        let normal = prepare_inference(
+            &frontend,
+            None,
+            &compiler,
+            &config,
+            &make_request(false),
+            0,
+            false,
+        )
+        .unwrap();
+        assert!(normal.prompt.grammar.is_some());
+
+        // Compaction turn skips compile_forced_atem and produces an unconstrained prompt.
+        let compact = prepare_inference(
+            &frontend,
+            None,
+            &compiler,
+            &config,
+            &make_request(true),
+            0,
+            false,
+        )
+        .unwrap();
+        assert!(compact.prompt.grammar.is_none());
+
+        // Even without a recipient envelope (where compile_forced_atem would return an error),
+        // compaction succeeds because constrain_choice is bypassed before grammar compilation.
+        let mut no_reasoning_config = config.clone();
+        no_reasoning_config.contract.frontend.reasoning = None;
+        let compact_no_env = prepare_inference(
+            &frontend,
+            None,
+            &compiler,
+            &no_reasoning_config,
+            &make_request(true),
+            0,
+            false,
+        )
+        .unwrap();
+        assert!(compact_no_env.prompt.grammar.is_none());
+    }
+
+    #[test]
+    fn compaction_skips_response_format_suffix_injection_but_keeps_prefix_system_schema() {
+        // Template that injects response_format into the post-message suffix (like Kimi3).
+        const SUFFIX_TEMPLATE: &str = concat!(
+            "{%- for m in messages -%}",
+            "<|im_start|>{{ m.role }}\n{{ m.content }}<|im_end|>\n{%- mark -%}",
+            "{%- endfor -%}",
+            "{%- if response_format is defined and response_format is mapping -%}",
+            "SUFFIX_SCHEMA:{{ response_format.json_schema.schema | tojson }}",
+            "{%- elif response_format is defined and response_format == 'json_object' -%}",
+            "SUFFIX_JSON_OBJECT",
+            "{%- endif -%}",
+            "{%- if add_generation_prompt | default(true) -%}<|im_start|>assistant\n{%- endif -%}"
+        );
+        // Template that injects response_format in the leading system block (prefix-invariant, like Glimmer 1.5).
+        const PREFIX_TEMPLATE: &str = concat!(
+            "{%- if response_format is defined and response_format is mapping -%}",
+            "PREFIX_SCHEMA:{{ response_format.json_schema.schema | tojson }}\n",
+            "{%- endif -%}",
+            "{%- for m in messages -%}",
+            "<|im_start|>{{ m.role }}\n{{ m.content }}<|im_end|>\n{%- mark -%}",
+            "{%- endfor -%}",
+            "{%- if add_generation_prompt | default(true) -%}<|im_start|>assistant\n{%- endif -%}"
+        );
+
+        let (suffix_fe, _) = build_frontend("rf-suffix", SUFFIX_TEMPLATE, &["<|im_start|>", "<|im_end|>"]);
+        assert!(suffix_fe.renders_response_format_json_schema());
+        assert!(suffix_fe.response_format_alters_suffix());
+
+        let (prefix_fe, _) = build_frontend("rf-prefix", PREFIX_TEMPLATE, &["<|im_start|>", "<|im_end|>"]);
+        assert!(prefix_fe.renders_response_format_json_schema());
+        assert!(!prefix_fe.response_format_alters_suffix());
+
+        let schema = json!({"type": "object", "properties": {"answer": {"type": "string"}}});
+        let make_req = |compaction: bool, constraint: Constraint| Request {
+            input: Input::Conversation(vec![Message {
+                role: Role::User,
+                parts: vec![Part::Text("Summarize.".into())],
+                phase: None,
+            }]),
+            checkpoint_hints: vec![],
+            options: Options {
+                compaction,
+                constraint: Some(constraint),
+                ..Options::default()
+            },
+            tools: vec![],
+            tool_choice: ToolChoice::Auto,
+            parallel_tool_calls: true,
+            choices: 1,
+        };
+
+        // Suffix-injecting template: normal turn injects response_format; compaction omits it
+        // and does not fall back to system_schema prompt mutation.
+        let (norm_msgs, _, norm_opts) =
+            template_inputs(&suffix_fe, &make_req(false, Constraint::Json(schema.clone())), 0).unwrap();
+        assert!(norm_opts.contains_key("response_format"));
+        let norm_rendered = suffix_fe.render_chat(&norm_msgs, &norm_opts).unwrap();
+        assert!(norm_rendered.text.contains("SUFFIX_SCHEMA:"));
+
+        let (comp_msgs, _, comp_opts) =
+            template_inputs(&suffix_fe, &make_req(true, Constraint::Json(schema.clone())), 0).unwrap();
+        assert!(!comp_opts.contains_key("response_format"));
+        let comp_rendered = suffix_fe.render_chat(&comp_msgs, &comp_opts).unwrap();
+        assert!(!comp_rendered.text.contains("SUFFIX_SCHEMA:"));
+        assert!(!comp_rendered.text.contains("Return the final answer as a JSON value"));
+
+        let (_, _, comp_obj_opts) =
+            template_inputs(&suffix_fe, &make_req(true, Constraint::JsonObject), 0).unwrap();
+        assert!(!comp_obj_opts.contains_key("response_format"));
+
+        // Prefix-invariant template: compaction keeps response_format so the prefix cache hits.
+        let (_, _, prefix_comp_opts) =
+            template_inputs(&prefix_fe, &make_req(true, Constraint::Json(schema)), 0).unwrap();
+        assert!(prefix_comp_opts.contains_key("response_format"));
+    }
+}
