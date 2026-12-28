@@ -6275,6 +6275,7 @@ mod identity_tests {
                 speech: None,
                 reasoning_effort: None,
                 encode: None,
+                block_end_marker: Vec::new(),
             },
             iteration_bounds: None,
             core_parameters: Vec::new(),

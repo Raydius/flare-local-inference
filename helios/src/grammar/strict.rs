@@ -10029,6 +10029,7 @@ SOURCE: /[\s\S]+/
                 .iter()
                 .map(|name| StrictToolSpec {
                     name: (*name).into(),
+                    bare_alias: None,
                     constraint: ToolConstraint::Free,
                 })
                 .collect(),
@@ -10243,6 +10244,7 @@ SOURCE: /[\s\S]+/
             let strict_plan = ToolGrammarPlan {
                 tools: vec![StrictToolSpec {
                     name: "lookup".into(),
+                    bare_alias: None,
                     constraint: ToolConstraint::StrictSchema(&schema),
                 }],
                 syntax: Some((ToolParserKind::Atem, 0, String::new())),
@@ -10285,6 +10287,7 @@ SOURCE: /[\s\S]+/
             tools: vec![
                 StrictToolSpec {
                     name: "my tool".into(),
+                    bare_alias: None,
                     constraint: ToolConstraint::CustomGrammar {
                         syntax: "lark",
                         source: "start: \"ok\"",
@@ -10292,6 +10295,7 @@ SOURCE: /[\s\S]+/
                 },
                 StrictToolSpec {
                     name: "big_a".into(),
+                    bare_alias: None,
                     constraint: ToolConstraint::CustomGrammar {
                         syntax: "regex",
                         source: &large_regex,
@@ -10299,6 +10303,7 @@ SOURCE: /[\s\S]+/
                 },
                 StrictToolSpec {
                     name: "big_b".into(),
+                    bare_alias: None,
                     constraint: ToolConstraint::CustomGrammar {
                         syntax: "regex",
                         source: &large_regex,
@@ -10356,6 +10361,7 @@ SOURCE: /[\s\S]+/
                 .iter()
                 .map(|name| StrictToolSpec {
                     name: (*name).into(),
+                    bare_alias: None,
                     constraint: ToolConstraint::Free,
                 })
                 .collect(),
@@ -10417,6 +10423,7 @@ SOURCE: /[\s\S]+/
                 .iter()
                 .map(|name| StrictToolSpec {
                     name: name.clone(),
+                    bare_alias: None,
                     constraint: ToolConstraint::Free,
                 })
                 .collect(),

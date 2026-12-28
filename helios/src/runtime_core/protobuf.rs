@@ -1652,7 +1652,7 @@ mod tests {
         // (wire tag 0x5a, packed varints), which upstream now uses for SpeechFrontend speech = 11.
         // Verify both Elephant-1's real `</state>\n\n` marker ([510, 2374, 29, 271]) and aliasable
         // tag-11 payloads ([512, 271], [24, 1]) are refused at decode or contract validation,
-        // while field 12 (wire tag 0x62) round-trips cleanly.
+        // while field 100 (wire tag 0xa2 0x06) round-trips cleanly.
         #[derive(prost::Message)]
         struct LegacyTag11FrontendContract {
             #[prost(string, tag = "7")]
@@ -1714,7 +1714,7 @@ mod tests {
             );
         }
 
-        // 3. Re-exported field-13 marker (wire tag 0x6a) round-trips and validates cleanly.
+        // 3. Re-exported field-100 marker (wire tag 0xa2 0x06) round-trips and validates cleanly.
         let current_wire = wire::FrontendContract {
             assistant_marker: "<assistant>".into(),
             block_end_marker: vec![510, 2374, 29, 271],
@@ -1722,12 +1722,13 @@ mod tests {
         };
         let current_bytes = current_wire.encode_to_vec();
         assert!(
-            current_bytes.contains(&0x6a),
-            "field-13 block_end_marker must carry wire tag 0x6a"
+            current_bytes.windows(2).any(|w| w == [0xa2, 0x06]),
+            "field-100 block_end_marker must carry wire tag 0xa2 0x06"
         );
         let decoded_current = wire::FrontendContract::decode(current_bytes.as_slice()).unwrap();
         assert!(decoded_current.speech.is_none());
         assert!(decoded_current.reasoning_effort.is_none());
+        assert!(decoded_current.encode.is_none());
         assert_eq!(decoded_current.block_end_marker, vec![510, 2374, 29, 271]);
         let frontend_current: crate::model::contract::FrontendContract =
             serde_json::from_value(serde_json::to_value(decoded_current).unwrap()).unwrap();
@@ -1798,6 +1799,99 @@ mod tests {
             err.contains("reasoning_effort values must be nonempty and unique"),
             "unexpected refusal error for tag-12 alias: {err}"
         );
+    }
+
+    #[cfg(feature = "server")]
+    #[test]
+    fn pre_move_tag_13_elephant1_contract_is_refused_at_load() {
+        // v0.7.8-r1 through v0.7.11-r1 Elephant-1 cores encoded FrontendContract.block_end_marker
+        // at field 13 (wire tag 0x6a, packed varints), which upstream v0.8.0 (#1525) now uses for
+        // EncodeFrontendContract encode = 13. Verify both Elephant-1's real `</state>\n\n` marker
+        // ([510, 2374, 29, 271]) and aliasable tag-13 payloads ([512, 271], [64, 1]) are refused
+        // at load and never misread as a valid encode contract, while field 100 (wire tag 0xa2 0x06)
+        // round-trips cleanly.
+        #[derive(prost::Message)]
+        struct LegacyTag13FrontendContract {
+            #[prost(string, tag = "7")]
+            assistant_marker: String,
+            #[prost(uint32, repeated, packed = "true", tag = "13")]
+            block_end_marker: Vec<u32>,
+        }
+
+        let mut cfg =
+            crate::frontend::test_support::model_config(crate::model::testing::metadata());
+        cfg.contract.vocabulary = 4096;
+        cfg.contract.input_vocabulary = 4096;
+        let manifest = crate::model::testing::manifest(&cfg);
+
+        // 1. Real Elephant-1 marker `[510, 2374, 29, 271]` at tag 13 (0x6a): fails prost decode
+        // because 510 = 0xfe 0x03 carries invalid wire type 6 inside EncodeFrontendContract.
+        let real_legacy_bytes = LegacyTag13FrontendContract {
+            assistant_marker: "<assistant>".into(),
+            block_end_marker: vec![510, 2374, 29, 271],
+        }
+        .encode_to_vec();
+        assert!(
+            real_legacy_bytes.contains(&0x6a),
+            "legacy tag-13 block_end_marker must carry wire tag 0x6a"
+        );
+        assert!(
+            wire::FrontendContract::decode(real_legacy_bytes.as_slice()).is_err(),
+            "legacy tag-13 Elephant-1 real marker must fail protobuf decode under EncodeFrontendContract"
+        );
+
+        // 2. Aliasable tag-13 payloads `[512, 271]` (unknown field 64 varint) and `[64, 1]`
+        // (field 8 bool allow_pretokenized = true) decode into FrontendContract.encode = Some(_),
+        // and PreparedContract::validate must refuse them on non-ENCODE cores.
+        for alias_marker in [vec![512, 271], vec![64, 1]] {
+            let alias_bytes = LegacyTag13FrontendContract {
+                assistant_marker: "<assistant>".into(),
+                block_end_marker: alias_marker.clone(),
+            }
+            .encode_to_vec();
+            assert!(
+                alias_bytes.contains(&0x6a),
+                "aliasable tag-13 payload {alias_marker:?} must carry wire tag 0x6a"
+            );
+            let decoded = wire::FrontendContract::decode(alias_bytes.as_slice())
+                .expect("aliasable tag-13 payload decodes into EncodeFrontendContract");
+            assert!(decoded.encode.is_some());
+            assert!(decoded.block_end_marker.is_empty());
+            let frontend: crate::model::contract::FrontendContract =
+                serde_json::from_value(serde_json::to_value(decoded).unwrap()).unwrap();
+            let mut legacy_contract = cfg.contract.clone();
+            legacy_contract.frontend = frontend;
+            let err = legacy_contract
+                .validate(&manifest)
+                .expect_err("aliasable tag-13 Elephant-1 core must be refused by PreparedContract::validate")
+                .to_string();
+            assert!(
+                err.contains("encode frontend contract requires at least one encode graph"),
+                "unexpected refusal error for tag-13 alias {alias_marker:?}: {err}"
+            );
+        }
+
+        // 3. Re-exported field-100 marker (wire tag 0xa2 0x06) round-trips and validates cleanly.
+        let current_wire = wire::FrontendContract {
+            assistant_marker: "<assistant>".into(),
+            block_end_marker: vec![510, 2374, 29, 271],
+            ..Default::default()
+        };
+        let current_bytes = current_wire.encode_to_vec();
+        assert!(
+            current_bytes.windows(2).any(|w| w == [0xa2, 0x06]),
+            "field-100 block_end_marker must carry wire tag 0xa2 0x06"
+        );
+        let decoded_current = wire::FrontendContract::decode(current_bytes.as_slice()).unwrap();
+        assert!(decoded_current.speech.is_none());
+        assert!(decoded_current.reasoning_effort.is_none());
+        assert!(decoded_current.encode.is_none());
+        assert_eq!(decoded_current.block_end_marker, vec![510, 2374, 29, 271]);
+        let frontend_current: crate::model::contract::FrontendContract =
+            serde_json::from_value(serde_json::to_value(decoded_current).unwrap()).unwrap();
+        let mut valid_contract = cfg.contract.clone();
+        valid_contract.frontend = frontend_current;
+        valid_contract.validate(&manifest).unwrap();
     }
 
     #[test]

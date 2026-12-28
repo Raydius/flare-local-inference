@@ -3257,6 +3257,7 @@ mod compaction_tests {
             image_tokens: None,
             speech: None,
             reasoning_effort: None,
+            encode: None,
             block_end_marker: vec![],
         };
         let delimiters =
