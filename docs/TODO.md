@@ -19,12 +19,12 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       CUDA hardware; cross-host RoCE fabric latency and end-to-end exported TP
       core serving remain to be measured on a two-host pair).
 
-- [ ] Run end-to-end `flare run <core> --prefix-cache-memory <size> --prefix-cache-disk <dir>`
-      A/B startup timing checks against `main` under Linux THP `enabled=madvise,
-      defrag=madvise` on fragmented and unfragmented memory, plus live RDMA
-      `ibv_reg_mr` registration and 16 KiB/64 KiB ARM64 Linux kernel validation
-      for `eos::map_host` (#616). Also audit `selene-manager/src/arena.rs` for
-      unconditional `MADV_HUGEPAGE` under synchronous THP defragmentation.
+- [ ] Validate `eos::map_host` (#616) on 16 KiB and 64 KiB base-page ARM64 Linux
+      kernels (4 KiB ARM64 Linux GB10 `flare run --prefix-cache-memory --prefix-cache-disk`
+      THP `enabled=madvise, defrag=madvise` unfragmented/fragmented startup A/B
+      and live ConnectX-7 RDMA `ibv_reg_mr` registration are qualified). Also
+      audit `selene-manager/src/arena.rs` for unconditional `MADV_HUGEPAGE`
+      under synchronous THP defragmentation.
 
 - [ ] Restore the host copy substitution and history drafts that upstream `c146d7be6`
       (#620) removed: the copy curve and mask argument of `AcceptanceProfile::observe`,
@@ -36,12 +36,13 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       new base and the fixed-7 A/B of `qualify/results/dflash2-history-drafts/` reproduces.
 
 - [ ] Export and serve the operator's Qwen profile and Elephant-1 (re-export required on
-      `v0.7.8-r1` because upstream `#1336` claimed `FrontendContract` field 12 for
-      `reasoning_effort`, moving `block_end_marker` to field 13) on `v0.7.8-r1` (preparation
-      image `local/flare-ignition:0.7.8-r1`). Muse Glimmer 1.5 (`muse_glimmer`, 1M context,
-      BF16 KV, local `--draft-model`, `gb202-tp1-202612221008`) exported and served live on
-      RTX PRO 6000; existing fork `WindowedPatch` cores at tags `13`/`12`/`13` continue loading
-      while legacy pre-`v0.7.6-r1` tag-11/tag-12 cores remain refused.
+      `v0.8.0-r1` because upstream `#1140`, `#1336`, and `v0.8.0` `#1525` claimed
+      `FrontendContract` fields 11, 12, and 13 for `speech`, `reasoning_effort`, and `encode`,
+      moving `block_end_marker` to field 100) on `v0.8.0-r1`. Muse Glimmer 1.5
+      (`muse_glimmer`, 1M context, BF16 KV, local `--draft-model`, `gb202-tp1-202612221008`)
+      exported and served live on RTX PRO 6000; existing fork `WindowedPatch` cores at tags
+      `13`/`12`/`13` continue loading while legacy pre-`v0.7.6-r1` tag-11/tag-12 cores remain
+      refused.
 
 - [ ] Run `scripts/fork/replay_check.sh` with its real Helios test compile and both modes of
       `scripts/fork/gate.sh` to completion. Their tests use stand-in `cargo`, `docker` and `uv`
@@ -742,10 +743,13 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       qualification remain open below.
 
 - [ ] Qualify all-rank `OutputReadback` agreement (`rank_zero_only = false`) on
-      real multi-GPU and multi-host deployments. Close when a tensor-parallel
-      core that serves replicated diffusion outputs passes agreement on live
-      GPUs and a core whose ranks hold different bytes for one binding fails
-      closed without publishing the frame.
+      real multi-GPU and multi-host deployments with an exported tensor-parallel
+      core serving replicated diffusion outputs (synthetic captured-graph CUDA
+      tests in `helios/src/execution/threaded/cuda_tests.rs` now qualify
+      agreement and fail-closed divergence without frame publication across
+      single-host 2-context `ThreadedExecutor`/`TensorParallelExecutor` and a
+      two-host physical GB10 ConnectX-7 TCP deployment; full exported-core
+      qualification remains open).
 
 - [ ] Decide whether `OutputReadback` declares a shard layout so ranks that hold
       different bytes of one binding can be assembled into one output on
@@ -796,6 +800,37 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       WDDM or registration hazard, and re-enable Windows batching once qualified
       on live Windows serving workloads without hangs. Close when Windows
       `AsyncTransfer` H2D batching is re-enabled and verified on Windows hardware.
+
+- [ ] Complete remaining live multi-GPU qualification of same-host disaggregated
+      prefill/decode serving (`docs/disaggregated-serving.md`): an 8-GPU SM120
+      run (TP4 P + TP4 D over centralized UDS/SHM `flare selene`) verified
+      `DeepSeek-V4.1-Flash-1214-8108c1f4-raw` (`gb202-tp4`, `--prefill-handoff-policy
+      strict`, `flare_prefill_tokens_total == 0` on Decode, `fallback == 0`,
+      `no-store` ephemeral consumption, vision PNG, WebSocket, Responses,
+      Anthropic Messages, 4x 25,300-token prefill bursts at `12.72 ms` max decode
+      ITL, and clean `SIGTERM` shutdown with `selene_pool_quarantined_bytes == 0`)
+      prior to the Selene dispatcher hardening and rebase onto `8b41e5f59`.
+      Still needed: heavy-load 8-GPU re-verification of the hardened dispatcher
+      on the rebased build, colocated A/B greedy token-parity and ITL baseline
+      measurements, live `ContinuationService` gRPC session checks, and TP1+TP1 /
+      TP2+TP2 deployment checks. Close when those remaining live GPU checks are
+      recorded.
+
+- [ ] Extend disaggregated prefill/decode transport inside `selene/` and
+      `selene-manager/` without expanding Helios's `PrefillService` contract:
+      (1) cross-host RDMA on the `Put` leg (and multi-rank RDMA) so remote
+      Prefill and Decode hosts share a centralized `flare selene` over RoCEv2, and
+      (2) multi-host `--rank` uncompressed `PutSource::Gpu` in
+      `selene/src/pool/{engine/writer.rs,agent.rs,rank.rs}` so multi-host TP
+      Prefill groups can publish directly to a pool without local disk tiers.
+      Close when cross-host RDMA `Put` and multi-host `--rank` direct GPU puts
+      are implemented and qualified on multi-host hardware.
+
+- [ ] Add multi-Decode (`M > 1`) front-end load balancing and Orbit
+      disaggregated-group supervision (`designed, not implemented`) if
+      deployments require scaling Decode horizontally alongside multiple Prefill
+      groups. Close when multi-Decode routing and Orbit group supervision are
+      implemented and tested.
 
 - [ ] Qualify a CheckpointOverlay checkpoint on a second model recipe beyond the
       glm53 recipe in local-inference-lab/hyperflare-recipes (which declares

@@ -2916,6 +2916,7 @@ pub(crate) mod tests {
                     reasoning_effort: None,
                     encode: encode_frontend,
                     transcription: None,
+                    block_end_marker: Vec::new(),
                 },
                 core_parameters: vec![],
                 iteration_bounds: None,
