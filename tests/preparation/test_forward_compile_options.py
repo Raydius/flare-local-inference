@@ -122,6 +122,7 @@ def test_pool_and_compiler_entry_pass_policy_without_mutating_defaults(monkeypat
     baseline = dict(aot._OPTIONS)
     supplied = dict(baseline, **{'triton.autotune_at_compile_time': True})
     monkeypatch.setattr(compile_pool, 'device_memory_info', lambda device: (40 << 30, 96 << 30))
+    monkeypatch.setattr(compile_pool.host_memory, 'available_bytes', lambda: 64 << 30)
     monkeypatch.setattr(torch.cuda, 'get_device_properties', lambda device: SimpleNamespace(
         name='example', major=12, minor=0, multi_processor_count=96, is_integrated=False))
     calls = []
@@ -272,6 +273,7 @@ def test_partial_compile_options_merge_over_defaults_across_entry_points(caches,
     assert cache.root != caches().root
 
     monkeypatch.setattr(compile_pool, 'device_memory_info', lambda device: (40 << 30, 96 << 30))
+    monkeypatch.setattr(compile_pool.host_memory, 'available_bytes', lambda: 64 << 30)
     monkeypatch.setattr(torch.cuda, 'get_device_properties', lambda device: SimpleNamespace(
         name='example', major=12, minor=0, multi_processor_count=96, is_integrated=False))
     pool = compile_pool.CompilePool('cuda:0', options=partial_override)
