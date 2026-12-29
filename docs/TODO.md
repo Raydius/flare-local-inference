@@ -35,19 +35,33 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       `heliopause/src/export/binding.rs`. Remove when the retired rows' probes pass on the
       new base and the fixed-7 A/B of `qualify/results/dflash2-history-drafts/` reproduces.
 
-- [ ] Export and serve the operator's Qwen profile and Elephant-1 (re-export required on
+- [ ] Export and serve the operator's Qwen profiles and Elephant-1 (re-export required on
       `v0.8.0-r1` because upstream `#1140`, `#1336`, and `v0.8.0` `#1525` claimed
       `FrontendContract` fields 11, 12, and 13 for `speech`, `reasoning_effort`, and `encode`,
-      moving `block_end_marker` to field 100) on `v0.8.0-r1`. Muse Glimmer 1.5
-      (`muse_glimmer`, 1M context, BF16 KV, local `--draft-model`, `gb202-tp1-202612221008`)
-      exported and served live on RTX PRO 6000; existing fork `WindowedPatch` cores at tags
+      moving `block_end_marker` to field 100) on `v0.8.0-r1`. Muse Glimmer 1.5 QAD
+      (`gb202-tp1-202612290416`, plus `0.7.11`-exported `gb202-tp1-202612282143`) exported and
+      served live on RTX PRO 6000 on `v0.8.0-r1`; existing fork `WindowedPatch` cores at tags
       `13`/`12`/`13` continue loading while legacy pre-`v0.7.6-r1` tag-11/tag-12 cores remain
       refused.
 
-- [ ] Run `scripts/fork/replay_check.sh` with its real Helios test compile and both modes of
-      `scripts/fork/gate.sh` to completion. Their tests use stand-in `cargo`, `docker` and `uv`
-      commands; only the template preparation and the container check have run on a real image.
-      Remove when the next base move completes both ([FORK.md](../FORK.md), steps 8 and 9).
+- [ ] Run the checks the move to upstream `73a95ac8c` (`v0.8.0`) with recipes `2bbdfb347` and
+      FlashInfer `43299d52f` (2026-12-28, `v0.8.0-r1`) did not run. Remove a line when its check
+      passes on this base.
+      - GPU and tensor-parallel suites (`FLARE_RUN_CUDA_TESTS=1`, `FLARE_RUN_TP_CUDA_TESTS=1`),
+        skipped because the move's gate runs in CPU-only containers.
+      - The `#[ignore]`d Helios tests requiring a CUDA device, exported core, or unmounted
+        checkpoint snapshot, and the 16 failures that reproduced identically on unmodified
+        upstream `73a95ac8c` + `2bbdfb347` (14 `recipes-pytest` including
+        `test_diagnostic_admission_rejects_insufficient_execution_backing` and 7 template-byte
+        checks, 1 `helios`, 1 `flare-cli`).
+      - Any model other than Muse Glimmer 1.5 QAD on `v0.8.0-r1` (Elephant-1 needs a new export
+        for `FrontendContract.block_end_marker` field 100; Qwen models untested on `v0.8.0-r1`).
+      - Context beyond 124K tokens on `gb202-tp1-202612290416`, the steering effect itself
+        (measured output delta between scales 0 and 1), and multi-GPU export/serving.
+      - RTX 5060 Ti serving on `v0.8.0-r1` and threading `patch/03` `--max-context-tokens` into
+        upstream `#1178`'s `LoadOptions`.
+      - GitHub Actions workflow runs for `.github/workflows/container.yml` and
+        `.github/workflows/release.yml` on tag `v0.8.0-r1`.
 
 - [ ] Run the checks the move to upstream `706fdae0f` (`v0.7.10` plus one commit) with recipes
       `92d9f7f3f` and FlashInfer `c0f8a318` (2026-12-23, `v0.7.10-r1`) did not run. Remove a line
