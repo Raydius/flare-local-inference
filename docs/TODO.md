@@ -58,6 +58,8 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
         for `FrontendContract.block_end_marker` field 100; Qwen models untested on `v0.8.0-r1`).
       - Context beyond 124K tokens on `gb202-tp1-202612290416`, the steering effect itself
         (measured output delta between scales 0 and 1), and multi-GPU export/serving.
+      - Muse Glimmer QAD GPU loader tests and CUDA steering tests (skipped by operator
+        decision on 2026-12-29).
       - RTX 5060 Ti serving on `v0.8.0-r1` and threading `patch/03` `--max-context-tokens` into
         upstream `#1178`'s `LoadOptions`.
       - GitHub Actions workflow runs for `.github/workflows/container.yml` and

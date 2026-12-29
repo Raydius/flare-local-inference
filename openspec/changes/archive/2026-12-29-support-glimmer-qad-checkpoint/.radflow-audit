@@ -1,0 +1,10 @@
+deltas 0
+standard ceaeac24cd499f6052849eb19c5a40e7d22bd4a9
+f95bb4e1ff1741685cb655b9c2d99791e909c05b .venv
+0bc662c19a6833987e03455f39d1c0f16f2645af README.md
+551b42dc44dc681aac691ebfc4c93f2929f66bb2 docs/TODO.md
+0a20075345ed4f6ccd1b1a862810a8ba28cf4067 openspec/changes/support-glimmer-qad-checkpoint/.openspec.yaml
+73a43441a46252fd63b95eb2a43f868ba92e2cfb openspec/changes/support-glimmer-qad-checkpoint/design.md
+9dc3e2a57e4daebedf249c253442f0a42a64eb59 openspec/changes/support-glimmer-qad-checkpoint/proposal.md
+1bcb32cda7d6795d6ac3b5c871461aabfd8e921f openspec/changes/support-glimmer-qad-checkpoint/specs/muse-glimmer-serving/spec.md
+5cb9824363613abeadbcb5e7bacd8f11e8060d6d openspec/changes/support-glimmer-qad-checkpoint/tasks.md
