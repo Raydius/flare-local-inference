@@ -1,0 +1,7 @@
+deltas 0
+standard ceaeac24cd499f6052849eb19c5a40e7d22bd4a9
+f95bb4e1ff1741685cb655b9c2d99791e909c05b .venv
+c488a3bd497cddbc0a0d8014df07fb3e63d1b2cf openspec/changes/rebase-forks-onto-dda6df0fe/.openspec.yaml
+bc4012549a2b8099d49c9f7884ab9d194a78197a openspec/changes/rebase-forks-onto-dda6df0fe/design.md
+09e70c9e73f1d224a88267a04ea5b4da68540bef openspec/changes/rebase-forks-onto-dda6df0fe/proposal.md
+855c4310f9a896873a0d9f8a10859194bc7ae3a2 openspec/changes/rebase-forks-onto-dda6df0fe/tasks.md
