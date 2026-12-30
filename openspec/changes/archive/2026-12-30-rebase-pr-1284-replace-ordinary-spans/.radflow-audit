@@ -1,0 +1,6 @@
+deltas 0
+standard ceaeac24cd499f6052849eb19c5a40e7d22bd4a9
+ca469d3f1be39b65ed7323466ec73acbb0eb80d9 openspec/changes/rebase-pr-1284-replace-ordinary-spans/.openspec.yaml
+71739801b17e1dbf7261a1ac3e74bd37068acd5d openspec/changes/rebase-pr-1284-replace-ordinary-spans/design.md
+3eac92c7fc03e86db0ff9318804a77b3d1955436 openspec/changes/rebase-pr-1284-replace-ordinary-spans/proposal.md
+ad87934e4aa285194d0e5e8fcefd015a4f8926ac openspec/changes/rebase-pr-1284-replace-ordinary-spans/tasks.md
