@@ -492,6 +492,7 @@ mod tests {
             let mut parser = crate::output::OutputPipeline::new(crate::output::OutputConfig {
                 syntax: syntax.clone(),
                 control_tokens: vec![],
+                allow_undeclared_tools: false,
                 content: config(),
             });
             let mut output = Accumulator::new("implicit".into());
@@ -516,6 +517,7 @@ mod tests {
         let mut parser = crate::output::OutputPipeline::new(crate::output::OutputConfig {
             syntax,
             control_tokens: vec![],
+            allow_undeclared_tools: false,
             content: config(),
         });
         parser

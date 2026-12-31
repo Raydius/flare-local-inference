@@ -1604,6 +1604,7 @@ pub(crate) mod tests {
                 let config = OutputConfig {
                     syntax: syntax.clone(),
                     control_tokens: controls.clone(),
+                    allow_undeclared_tools: false,
                     content: TaggedConfig {
                         start,
                         structured: true,

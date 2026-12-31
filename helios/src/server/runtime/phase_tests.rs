@@ -673,6 +673,7 @@ fn budget_cut(close: u32, after: u32) -> ReasoningCut {
                 tools: vec![],
             },
             control_tokens: vec![(close, close_text.into())],
+            allow_undeclared_tools: false,
         }),
     }
 }
@@ -1026,6 +1027,7 @@ fn reasoning_budget_injects_content_headers_close_tail_and_accounts_for_capacity
                     (text_tok, "<|content_text|>".into()),
                     (end_tok, "<|end_message|>".into()),
                 ],
+                allow_undeclared_tools: false,
             }),
         }
     };
@@ -10213,6 +10215,7 @@ fn reasoning_output_config(
             (think_open, "<think>".to_owned()),
             (think_end, "</think>".to_owned()),
         ],
+        allow_undeclared_tools: false,
         content: crate::output::tagged::OutputConfig {
             structured: true,
             start,

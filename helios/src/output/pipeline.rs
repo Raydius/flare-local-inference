@@ -21,6 +21,8 @@ pub struct OutputConfig {
     pub content: TaggedConfig,
     /// Delimiters that occupy one tokenizer token and count only when generated as it.
     pub control_tokens: Vec<(u32, String)>,
+    /// Allows recipient-header tool frames naming undeclared tools (`tool_choice: "auto"`).
+    pub allow_undeclared_tools: bool,
 }
 
 impl OutputConfig {
@@ -109,7 +111,10 @@ impl OutputPipeline {
                     config.control_tokens,
                 ))
             }
-            Some((ToolParserKind::Atem, _, _)) => Self::Recipient(super::recipient::RecipientOutput::new(config.content, config.control_tokens)),
+            Some((ToolParserKind::Atem, _, _)) => Self::Recipient(
+                super::recipient::RecipientOutput::new(config.content, config.control_tokens)
+                    .with_allow_undeclared_tools(config.allow_undeclared_tools),
+            ),
             Some((ToolParserKind::QwenCoder, 0, _)) => Self::CompactFunctionTags(
                 TaggedOutput::new(config.content).with_reasoning(reasoning, &config.control_tokens),
             ),
@@ -424,6 +429,7 @@ mod tests {
         let mut parser = OutputPipeline::new(OutputConfig {
             syntax,
             control_tokens: vec![],
+            allow_undeclared_tools: false,
             content: TaggedConfig {
                 structured,
                 start: crate::output::tagged::OutputStart::Content,
@@ -465,6 +471,7 @@ mod tests {
         let config = |syntax| OutputConfig {
             syntax,
             control_tokens: vec![],
+            allow_undeclared_tools: false,
             content: TaggedConfig {
                 structured: false,
                 start: crate::output::tagged::OutputStart::Reasoning,
@@ -586,6 +593,7 @@ mod tests {
             let config = OutputConfig {
                 syntax: syntax.clone(),
                 control_tokens: vec![],
+                allow_undeclared_tools: false,
                 content: TaggedConfig {
                     start: crate::output::tagged::OutputStart::Content,
                     structured: false,
@@ -629,6 +637,7 @@ mod tests {
         let config = OutputConfig {
             syntax,
             control_tokens: vec![],
+            allow_undeclared_tools: false,
             content: TaggedConfig {
                 start: crate::output::tagged::OutputStart::Reasoning,
                 structured: true,
@@ -680,6 +689,7 @@ mod tests {
             let mut parser = OutputPipeline::new(OutputConfig {
                 syntax: syntax.clone(),
                 control_tokens: vec![],
+                allow_undeclared_tools: false,
                 content: TaggedConfig {
                     start,
                     structured: false,
@@ -730,6 +740,7 @@ mod tests {
         let envelope = OutputPipeline::grammar_envelope(&OutputConfig {
             syntax: syntax.clone(),
             control_tokens: vec![],
+            allow_undeclared_tools: false,
             content: TaggedConfig {
                 start: reasoning,
                 structured: true,
@@ -775,6 +786,7 @@ mod tests {
         let mut parser = OutputPipeline::new(OutputConfig {
             syntax: syntax.clone(),
             control_tokens: control_tokens.clone(),
+            allow_undeclared_tools: false,
             content: TaggedConfig {
                 structured: false,
                 start,
@@ -824,6 +836,7 @@ mod tests {
         let mut parser = OutputPipeline::new(OutputConfig {
             syntax: syntax.clone(),
             control_tokens: control_tokens.to_vec(),
+            allow_undeclared_tools: false,
             content: TaggedConfig {
                 structured: false,
                 start,
@@ -1031,6 +1044,7 @@ mod tests {
         let mut parser = OutputPipeline::new(OutputConfig {
             syntax: glm,
             control_tokens: control.to_vec(),
+            allow_undeclared_tools: false,
             content: TaggedConfig {
                 structured: false,
                 start: OutputStart::Reasoning,
@@ -1161,6 +1175,7 @@ mod tests {
                 let mut parser = OutputPipeline::new(OutputConfig {
                     syntax: qwen.clone(),
                     control_tokens: control_tokens.clone(),
+                    allow_undeclared_tools: false,
                     content: TaggedConfig {
                         structured: false,
                         start,
@@ -1670,6 +1685,7 @@ mod tests {
         let envelope = OutputPipeline::grammar_envelope(&OutputConfig {
             syntax: syntax.clone(),
             control_tokens: control.to_vec(),
+            allow_undeclared_tools: false,
             content: TaggedConfig {
                 structured: true,
                 start: OutputStart::Reasoning,
@@ -1734,6 +1750,7 @@ mod tests {
         let envelope = OutputPipeline::grammar_envelope(&OutputConfig {
             syntax: tool_free,
             control_tokens: control.to_vec(),
+            allow_undeclared_tools: false,
             content: TaggedConfig {
                 structured: true,
                 start: OutputStart::Reasoning,
@@ -1758,6 +1775,7 @@ mod tests {
         let dsml_envelope = OutputPipeline::grammar_envelope(&OutputConfig {
             syntax: dsml,
             control_tokens: vec![],
+            allow_undeclared_tools: false,
             content: TaggedConfig {
                 structured: true,
                 start: OutputStart::Reasoning,
@@ -1780,6 +1798,7 @@ mod tests {
         let xtml_envelope = OutputPipeline::grammar_envelope(&OutputConfig {
             syntax: xtml,
             control_tokens: vec![],
+            allow_undeclared_tools: false,
             content: TaggedConfig {
                 structured: true,
                 start: OutputStart::Reasoning,
@@ -1834,6 +1853,7 @@ mod tests {
                 (34, "[THINK]".into()),
                 (35, "[/THINK]".into()),
             ],
+            allow_undeclared_tools: false,
             content: TaggedConfig {
                 structured: false,
                 start: super::super::tagged::OutputStart::Content,
@@ -1909,6 +1929,7 @@ mod tests {
         let config = OutputConfig {
             syntax,
             control_tokens: vec![(9, "[TOOL_CALLS]".into()), (32, "[ARGS]".into())],
+            allow_undeclared_tools: false,
             content: TaggedConfig {
                 structured: true,
                 start: super::super::tagged::OutputStart::Content,
