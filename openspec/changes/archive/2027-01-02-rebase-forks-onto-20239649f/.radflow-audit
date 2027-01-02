@@ -1,0 +1,8 @@
+deltas 0
+standard ceaeac24cd499f6052849eb19c5a40e7d22bd4a9
+f95bb4e1ff1741685cb655b9c2d99791e909c05b .venv
+ce0ac79f0eddd64ee964d2fce9dc5f739072be3c openspec/changes/rebase-forks-onto-20239649f/.openspec.yaml
+cc010ba1b6febd8b66168b66a04c816ad57f6661 openspec/changes/rebase-forks-onto-20239649f/design.md
+d5ebaeb46e60f4730fd5bd6ff0a176a4c058c432 openspec/changes/rebase-forks-onto-20239649f/proposal.md
+9beade6ceb4299cb7e23c7ce9188f707bcbfd864 openspec/changes/rebase-forks-onto-20239649f/specs/muse-glimmer-serving/spec.md
+f5a3b6014b009c9bf5405188d0001a0d5f59bf8b openspec/changes/rebase-forks-onto-20239649f/tasks.md
