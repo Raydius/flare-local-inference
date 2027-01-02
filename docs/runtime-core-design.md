@@ -443,7 +443,7 @@ than lowering it; increases still obey the existing per-thread and aggregate
 memory budgets. Unreachable printf callers do not prevent lowering for other
 registered kernels. The exception does not inspect control flow or prove a
 portable stack bound for printf during either successful execution or failure
-diagnostics; qualification of that contribution is tracked in [TODO.txt](TODO.txt).
+diagnostics; qualification of that contribution is tracked in [TODO.md](TODO.md).
 
 **Green Contexts, persistent workers, and teardown.** See
 [persistent worker graphs](../helios/manifest.md#persistent-worker-graphs) and
@@ -832,7 +832,7 @@ fail-closed poisoning. See the
 for the resize guard mutations and `ParallelProtocol.tla` multi-host resize
 conformance checks; the TLA+ page-partition models assume a fully mapped pool
 and do not cover the hole left by a shrink.
-[Open hardware qualification](TODO.txt) includes resizing exported cores under
+[Open hardware qualification](TODO.md) includes resizing exported cores under
 continuous decode and checking post-grow output parity on one GPU, on a
 single host with two or more tensor-parallel ranks, and on a discrete-GPU
 multi-host RoCE cluster.

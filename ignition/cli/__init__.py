@@ -647,7 +647,7 @@ def parse_args(argv=None, *, recipes=(), prog="ignition", extra_commands=()):
     rest = tokens[1:]
     include_multi_host = command in ("export", "debug-serve")
 
-    bare_root = _parser(recipes=recipes, prog=prog)
+    bare_root = _parser(recipes=recipes, prog=prog, extra_commands=extra_commands)
     bare_sub = _subcommand_parser(bare_root, command)
     base_arities = _parser_option_arities(bare_sub)
     recipe_arities = _all_recipe_option_arities(recipes, include_multi_host=include_multi_host)
@@ -666,7 +666,13 @@ def parse_args(argv=None, *, recipes=(), prog="ignition", extra_commands=()):
             matched = _match_offline(raw_model, recipes) if raw_model is not None else None
         if matched is not None:
             recipe, checkpoint = matched
-            dynamic_root = _parser(recipes=recipes, prog=prog, recipe=recipe, checkpoint=checkpoint)
+            dynamic_root = _parser(
+                recipes=recipes,
+                prog=prog,
+                recipe=recipe,
+                checkpoint=checkpoint,
+                extra_commands=extra_commands,
+            )
             sub = _subcommand_parser(dynamic_root, command)
             sub.print_help()
             sub.exit(0)
@@ -684,7 +690,13 @@ def parse_args(argv=None, *, recipes=(), prog="ignition", extra_commands=()):
     else:
         resolved = resolve(model_name, configuration.directory("hub_cache"), recipe_name, recipes=recipes)
         recipe, checkpoint = resolved.recipe, resolved.checkpoint
-    dynamic_root = _parser(recipes=recipes, prog=prog, recipe=recipe, checkpoint=checkpoint)
+    dynamic_root = _parser(
+        recipes=recipes,
+        prog=prog,
+        recipe=recipe,
+        checkpoint=checkpoint,
+        extra_commands=extra_commands,
+    )
     dynamic_sub = _subcommand_parser(dynamic_root, command)
     args, unknown = dynamic_root.parse_known_args(tokens)
     if unknown:

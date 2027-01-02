@@ -2543,7 +2543,7 @@ mod tests {
             assert_eq!(item.geometry.patches, 16);
             assert_eq!(item.geometry.tokens, 4);
             let processed = item.materialize().unwrap();
-            let batch = packing::prepare(&config, handle, &processed, 0, feature_offset, config.contract.vision.patch_capacities[0]).unwrap();
+            let batch = packing::prepare(&config, handle, &processed, 0, feature_offset).unwrap();
             assert!(!batch.uploads().is_empty());
             feature_offset += item.geometry.tokens;
         }
@@ -2876,7 +2876,6 @@ mod tests {
                 &processed,
                 0,
                 chunk.feature_range.start,
-                1024,
             )
             .unwrap();
             assert!(!batch.uploads().is_empty());
@@ -4707,6 +4706,7 @@ mod compaction_tests {
             speech: None,
             reasoning_effort: None,
             encode: None,
+            transcription: None,
             block_end_marker: vec![],
         };
         let delimiters =

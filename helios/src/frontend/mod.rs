@@ -1684,38 +1684,6 @@ impl Frontend {
                 }
             }
 
-            let suffix_differs = |probe_value: &Json, add_gen: bool| -> bool {
-                let mut base = base_context.clone();
-                base.insert("add_generation_prompt".into(), add_gen.into());
-                let mut with_rf = base.clone();
-                with_rf.insert("response_format".into(), probe_value.clone());
-                let suffix = |ctx: &Map<String, Json>| {
-                    template
-                        .render(ctx, &[])
-                        .ok()
-                        .and_then(|r| r.text.split_once(user_marker).map(|(_, tail)| tail.to_owned()))
-                };
-                for _ in 0..2 {
-                    let before = suffix(&base);
-                    let altered = suffix(&with_rf);
-                    let after = suffix(&base);
-                    if before.is_some() && before == after {
-                        return altered != before;
-                    }
-                }
-                true
-            };
-            let mut response_format_alters_suffix = false;
-            if response_format_json_schema {
-                response_format_alters_suffix |=
-                    suffix_differs(&rf_schema, false) || suffix_differs(&rf_schema, true);
-            }
-            if json_object && !response_format_alters_suffix {
-                let obj = Json::from("json_object");
-                response_format_alters_suffix |=
-                    suffix_differs(&obj, false) || suffix_differs(&obj, true);
-            }
-
             JsonTemplateSupport {
                 json_schema,
                 json_object,

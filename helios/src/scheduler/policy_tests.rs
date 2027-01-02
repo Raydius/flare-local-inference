@@ -17145,6 +17145,7 @@ fn ttft_guard_skips_window_snapshot_ready_request_for_runnable_overdue_prompt() 
                 identity: [i as u8; 32],
             })
             .collect(),
+        atomic_spans: vec![],
         max_new_tokens: 16,
         grammar_constrained: false,
         prompt_logprobs: false,

@@ -6201,6 +6201,7 @@ fn atem_undeclared_streams_across_protocols_and_rejects_non_auto() {
                 start: OutputStart::RecipientFrame,
                 tools: parser_tools,
             },
+            structured_allows_tools: false,
             allow_undeclared_tools,
         })
     };

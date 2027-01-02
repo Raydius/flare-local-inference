@@ -459,7 +459,7 @@ usage). For containers, see [serving container](packaging-and-release.md#serving
   defaults (centralized `~/.cache/flare/prefix-cache`, discrete single-host warm
   DRAM, `compression = auto`, bounded shutdown drain, graceful degradation under
   `--memory-limit`) remain gated on Section 4 isolation qualification
-  ([TODO.txt](TODO.txt)).
+  ([TODO.md](TODO.md)).
 - **Disaggregated prefill delegation.** `--prefill-server URL` (repeatable,
   `[server] prefill_servers`) configures a Decode instance to delegate prompt
   prefill to one or more sibling Prefill `flare run` instances sharing the same

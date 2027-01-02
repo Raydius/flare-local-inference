@@ -216,7 +216,7 @@ Monitor disaggregated health via:
 - **Remaining live GPU qualification:** Heavy-load 8-GPU re-verification of the
   hardened dispatcher, colocated A/B greedy token parity and ITL baseline
   comparison, live `ContinuationService` gRPC over GPUs, and TP1/TP2 deployments
-  remain tracked in [TODO.txt](TODO.txt).
+  remain tracked in [TODO.md](TODO.md).
 - **Explicitly rejected configurations:** Compressed pool handoff
   (`--lossless-kv-compression cpu|gpu`) and multi-host serving (`--rank`,
   `--hosts`, `--rendezvous`, or multi-host cores) are rejected during CLI and
@@ -224,4 +224,4 @@ Monitor disaggregated health via:
   at server bootstrap.
 - **Unimplemented scope (not implemented):** Cross-host RDMA `Put`, multi-Decode
   (`M > 1`) front-end routing, and Orbit disaggregated-group supervision
-  (`designed, not implemented`; tracked in [TODO.txt](TODO.txt)).
+  (`designed, not implemented`; tracked in [TODO.md](TODO.md)).

@@ -921,7 +921,7 @@ worker hooks:
   copying only unheld tail pages straight into manager pool windows with no
   private capture buffer (multi-host direct GPU puts are CPU/loopback-tested
   over shared-memory and TCP data-channel links; live multi-host GPU
-  qualification remains tracked in `docs/TODO.txt`). When
+  qualification remains tracked in `docs/TODO.md`). When
   `--lossless-kv-compression` is enabled in single-host pool-only mode, Flare
   registers a CPU-readable capture buffer of
   `max(automatic_intake, min(gpu_pages, ceil(max_seq / page_tokens)) + row_slots)`

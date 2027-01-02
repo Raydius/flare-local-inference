@@ -1628,6 +1628,130 @@ mod tests {
 
     #[cfg(feature = "server")]
     #[test]
+    fn pre_move_windowed_patch_contract_is_refused_at_load() {
+        // Retired v0.7.6-r1..v0.7.7-r2 Muse Glimmer cores serialized WindowedPatchImageSettings
+        // at ImageSettings tag 13 (wire tag 0x6a), FrontendContract.image_preparation = 13, and
+        // image_layout = 12. Upstream #1648 assigned those wire numbers to SlicedCanvas.
+        // Verify that both real WindowedPatch payloads (packed or unpacked float field 2 colliding
+        // with SlicedCanvasImageSettings.spatial_merge_size varint tag 2) and minimal tag-13
+        // payloads fail closed at decode or load and never construct a SlicedCanvas processor.
+        #[derive(Clone, prost::Message)]
+        struct LegacyTag13Envelope {
+            #[prost(string, tag = "1")]
+            start_token: String,
+            #[prost(string, tag = "2")]
+            end_token: String,
+        }
+        #[derive(prost::Message)]
+        struct LegacyTag13WindowedPatch {
+            #[prost(uint64, tag = "1")]
+            max_image_tokens: u64,
+            #[prost(float, repeated, tag = "2")]
+            image_mean: Vec<f32>,
+            #[prost(float, repeated, tag = "3")]
+            image_std: Vec<f32>,
+            #[prost(message, optional, tag = "4")]
+            envelope: Option<LegacyTag13Envelope>,
+        }
+        #[derive(prost::Message)]
+        struct LegacyTag13WindowedPatchUnpacked {
+            #[prost(uint64, tag = "1")]
+            max_image_tokens: u64,
+            #[prost(float, repeated, packed = "false", tag = "2")]
+            image_mean: Vec<f32>,
+            #[prost(float, repeated, packed = "false", tag = "3")]
+            image_std: Vec<f32>,
+            #[prost(message, optional, tag = "4")]
+            envelope: Option<LegacyTag13Envelope>,
+        }
+        #[derive(prost::Message)]
+        struct LegacyTag13ImageSettings {
+            #[prost(message, optional, tag = "13")]
+            windowed_patch: Option<LegacyTag13WindowedPatch>,
+        }
+        #[derive(prost::Message)]
+        struct LegacyTag13ImageSettingsUnpacked {
+            #[prost(message, optional, tag = "13")]
+            windowed_patch: Option<LegacyTag13WindowedPatchUnpacked>,
+        }
+
+        // 1. Packed and unpacked float field 2 payloads (with and without nested envelope) fail
+        // closed at prost decode on wire-type mismatch against SlicedCanvasImageSettings tag 2.
+        for envelope in [
+            None,
+            Some(LegacyTag13Envelope {
+                start_token: "<|image_start|>".into(),
+                end_token: "<|image_end|>".into(),
+            }),
+        ] {
+            let packed_bytes = LegacyTag13ImageSettings {
+                windowed_patch: Some(LegacyTag13WindowedPatch {
+                    max_image_tokens: 4096,
+                    image_mean: vec![0.5; 3],
+                    image_std: vec![0.5; 3],
+                    envelope: envelope.clone(),
+                }),
+            }
+            .encode_to_vec();
+            assert_eq!(packed_bytes[0], 0x6a);
+            assert!(
+                wire::ImageSettings::decode(packed_bytes.as_slice()).is_err(),
+                "packed tag-13 WindowedPatch payload must fail protobuf decode under SlicedCanvas"
+            );
+
+            let unpacked_bytes = LegacyTag13ImageSettingsUnpacked {
+                windowed_patch: Some(LegacyTag13WindowedPatchUnpacked {
+                    max_image_tokens: 4096,
+                    image_mean: vec![0.5; 3],
+                    image_std: vec![0.5; 3],
+                    envelope,
+                }),
+            }
+            .encode_to_vec();
+            assert_eq!(unpacked_bytes[0], 0x6a);
+            assert!(
+                wire::ImageSettings::decode(unpacked_bytes.as_slice()).is_err(),
+                "unpacked tag-13 WindowedPatch payload must fail protobuf decode under SlicedCanvas"
+            );
+        }
+
+        // 2. Minimal tag-13 payload carrying only field 1 (max_image_tokens = 4096) aliases
+        // SlicedCanvasImageSettings.patch_size = 4096 with zeroed merge/slice geometry and empty
+        // normalization/tokens; verify frontend_settings / ImageProcessor::load refuses it.
+        let minimal_bytes = LegacyTag13ImageSettings {
+            windowed_patch: Some(LegacyTag13WindowedPatch {
+                max_image_tokens: 4096,
+                image_mean: vec![],
+                image_std: vec![],
+                envelope: None,
+            }),
+        }
+        .encode_to_vec();
+        assert_eq!(minimal_bytes[0], 0x6a);
+        let decoded_minimal = wire::ImageSettings::decode(minimal_bytes.as_slice()).unwrap();
+        let settings_wire = wire::FrontendSettings {
+            tokenizer: Some(wire::TokenizerSettings::default()),
+            image: Some(decoded_minimal),
+            eos_token_ids: vec![1],
+            ..Default::default()
+        };
+        let load_err = frontend_settings(settings_wire).and_then(|json| {
+            let frontend: crate::frontend::FrontendSettings =
+                serde_json::from_value(json).map_err(|e| crate::Error::from(e.to_string()))?;
+            crate::frontend::images::ImageProcessor::load(
+                frontend.image.unwrap(),
+                Default::default(),
+            )
+            .map(|_| ())
+        });
+        assert!(
+            load_err.is_err(),
+            "minimal aliasable tag-13 WindowedPatch payload must be refused at load"
+        );
+    }
+
+    #[cfg(feature = "server")]
+    #[test]
     fn pre_move_tag_11_elephant1_contract_is_refused_at_load() {
         // Pre-v0.7.5-r1 Elephant-1 cores encoded FrontendContract.block_end_marker at field 11
         // (wire tag 0x5a, packed varints), which upstream now uses for SpeechFrontend speech = 11.

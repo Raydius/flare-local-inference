@@ -11860,6 +11860,7 @@ SOURCE: /[\s\S]+/
                     ],
                 },
                 structured_allows_tools: false,
+                allow_undeclared_tools: false,
             };
             let env = OutputPipeline::grammar_envelope(&out_cfg).unwrap();
             let auto_plan = ToolGrammarPlan {

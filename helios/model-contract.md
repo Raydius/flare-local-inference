@@ -638,10 +638,6 @@ frames are decoded lazily on demand through a bounded sliding window during
 NVDEC work). `Server::start` fails closed by dropping `Modality::Video` when
 hardware NVDEC probing on the live rank-0 CUDA context fails or no CUDA context
 is available.
-`WINDOWED_IMAGE_LAYOUT` (`ImageLayoutKind = 12`) stages per-capacity
-`vision_cu_window_seqlens` and `vision_reverse_index` tensors alongside
-`WINDOWED_PATCH_IMAGE_PREPARATION` (`ImagePreparationKind = 13`,
-`ImageSettings.windowed_patch = 13`).
 A core without image spans may declare a block-end marker, a token sequence: a
 prompt holding it once has two atomic spans, through the marker and after it, and
 a prompt holding it more than once is refused.
