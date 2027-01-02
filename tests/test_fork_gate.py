@@ -540,3 +540,36 @@ def test_every_template_use_in_helios_resolves_to_a_test(gate):
              if re.search(r"template_fixtures::(?:path|template)\(", path.read_text())}
     listed = {line.split("\t")[0] for line in (gate.out / "not-run-rust.tsv").read_text().splitlines()}
     assert users and users == listed, result.output
+
+
+def test_order_dependent_upstream_pollution_retries_full_upstream_suite(gate):
+    polluter = 'import os\ndef test_leaks_env():\n    os.environ["GATE_LEAKED_FLAG"] = "1"\n'
+    victim = 'import os\ndef test_victim():\n    assert os.environ.get("GATE_LEAKED_FLAG") != "1"\n'
+    fork_polluter = 'import os\ndef test_fork_leaks():\n    os.environ["GATE_FORK_FLAG"] = "1"\n'
+    fork_victim = 'import os\ndef test_fork_victim():\n    assert os.environ.get("GATE_FORK_FLAG") != "1"\n'
+
+    git(gate.core, "switch", "--quiet", "-c", "upstream", gate.core_base)
+    gate.core_base = commit(gate.core, {
+        "tests/test_core.py": "def test_ok():\n    pass\n",
+        "tests/test_a_upstream_polluter.py": polluter,
+        "tests/test_z_upstream_victim.py": victim,
+        "tests/test_z_fork_victim.py": fork_victim,
+    })
+    git(gate.core, "switch", "--quiet", "main")
+    gate.commit_core({
+        "tests/test_core.py": "def test_ok():\n    pass\n",
+        "tests/test_a_upstream_polluter.py": polluter,
+        "tests/test_a_fork_polluter.py": fork_polluter,
+        "tests/test_z_upstream_victim.py": victim,
+        "tests/test_z_fork_victim.py": fork_victim,
+    })
+
+    assert gate.run("gated").returncode == 1
+    result = gate.upstream()
+
+    assert result.returncode == 1, result.output
+    verdicts = [line for line in result.stdout.splitlines() if line.startswith(("upstream failure", "FORK"))]
+    assert sorted(verdicts) == [
+        "FORK FAILURE: core-pytest tests/test_z_fork_victim.py::test_fork_victim (passes on upstream)",
+        "upstream failure: core-pytest tests/test_z_upstream_victim.py::test_victim",
+    ]

@@ -525,6 +525,18 @@ run_upstream() {
       && { [ \${#files[@]} -gt 0 ] || exit 5; } \
       && /gate/${name}/.venv/bin/python -m pytest \"\${files[@]}\" -q --rootdir . --continue-on-collection-errors \
         -p gate_outcomes --gate-outcomes /gate/${suite}.outcomes --gate-only /gate/${suite}.only"
+    # A subset run omits earlier upstream files whose process-level state (env or imports)
+    # can cause a full-suite failure on pristine upstream too. When any existing upstream test
+    # passed or skipped in subset mode, re-run the full upstream suite once for apples-to-apples
+    # comparison; fork-induced pollution still passes on pristine upstream and stays FORK FAILURE.
+    if grep -qE '^(passed|skipped)	' "${out}/upstream-logs/${suite}.outcomes" 2>/dev/null; then
+      say "Retrying ${suite} full upstream suite for order-dependent failures"
+      run_suite "${out}/upstream-logs" "${suite}" "cd /gate/upstream-${name} \
+        && export FLARE_TEST_TEMPLATE_DIR=/gate/upstream-templates PYTHONPATH=/gate/plugin \
+        && : >/gate/${suite}.outcomes \
+        && /gate/${name}/.venv/bin/python -m pytest tests -q --rootdir . --continue-on-collection-errors \
+          -p gate_outcomes --gate-outcomes /gate/${suite}.outcomes"
+    fi
   done
   for name in "${CRATE_SUITES[@]}"; do
     suite="$(suite_name "${name}")"

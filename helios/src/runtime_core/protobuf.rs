@@ -1814,7 +1814,7 @@ mod tests {
                 .expect_err("aliasable tag-11 Elephant-1 core must be refused by PreparedContract::validate")
                 .to_string();
             assert!(
-                err.contains("frontend.speech requires audio input or a standalone AR audio output"),
+                err.contains("frontend.speech requires audio input or audio output"),
                 "unexpected refusal error for {alias_marker:?}: {err}"
             );
         }

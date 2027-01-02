@@ -1415,7 +1415,6 @@ impl PreparedContract {
             std::collections::HashMap::new();
         let mut saw_diffusion = false;
         let mut saw_audio_encode = false;
-        let mut saw_standalone_ar_audio_output = false;
         let mut bound_diffusion_parameters = std::collections::HashSet::new();
         let mut expected_encode_dims: Option<(Option<usize>, Option<usize>)> = None;
         if self.frontend.transcription.is_some() && self.frontend.speech.is_some() {
@@ -1720,7 +1719,6 @@ impl PreparedContract {
             }
             saw_diffusion |= is_diffusion_graph;
             saw_audio_encode |= is_audio_encode;
-            saw_standalone_ar_audio_output |= graph.has_standalone_ar_audio_output();
             if is_audio_encode {
                 if !self.audio_input.enabled() {
                     return Err("audio_encode graph requires enabled audio_input capacity".into());
@@ -2010,11 +2008,9 @@ impl PreparedContract {
         }
         if self.frontend.speech.is_some()
             && !self.audio_input.enabled()
-            && !saw_standalone_ar_audio_output
+            && !self.has_audio_output()
         {
-            return Err(
-                "frontend.speech requires audio input or a standalone AR audio output".into(),
-            );
+            return Err("frontend.speech requires audio input or audio output".into());
         }
         if !self.core_parameters.is_empty() {
             if encode_only {
