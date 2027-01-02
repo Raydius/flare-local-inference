@@ -30,13 +30,43 @@ Recipe-specific items are in the recipes fork's [`docs/TODO.txt`](https://github
       new base and the fixed-7 A/B of `qualify/results/dflash2-history-drafts/` reproduces.
 
 - [ ] Export and serve the operator's Qwen profiles and Elephant-1 (re-export required on
-      `v0.8.0-r1` because upstream `#1140`, `#1336`, and `v0.8.0` `#1525` claimed
+      `v0.8.0-r1` or later because upstream `#1140`, `#1336`, and `v0.8.0` `#1525` claimed
       `FrontendContract` fields 11, 12, and 13 for `speech`, `reasoning_effort`, and `encode`,
-      moving `block_end_marker` to field 100) on `v0.8.0-r1`. Muse Glimmer 1.5 QAD
-      (`gb202-tp1-202612290416`, plus `0.7.11`-exported `gb202-tp1-202612282143`) exported and
-      served live on RTX PRO 6000 on `v0.8.0-r1`; existing fork `WindowedPatch` cores at tags
-      `13`/`12`/`13` continue loading while legacy pre-`v0.7.6-r1` tag-11/tag-12 cores remain
-      refused.
+      moving `block_end_marker` to field 100) on `v0.8.1-r1`. Muse Glimmer 1.5 QAD
+      (`gb202-tp1-202701020856`, plus `0.8.0-r2`-exported `gb202-tp1-202612302036`) and
+      NemoChonk Nano 95B (`gb202-tp1-202701021005`) exported and served live on RTX PRO 6000 on
+      `v0.8.1-r1`; retired `WindowedPatch` cores at tags `13`/`12`/`13` and legacy pre-`v0.7.6-r1`
+      tag-11/tag-12 cores are refused at load.
+
+- [ ] Track upstream documentation drift in `hyperflare-recipes` `docs/models/mistral.md`:
+      lines 163–168 at upstream recipes `4e75c2446` still document only the pre-merge `< 10%`
+      dead-column threshold for `--moe-w2-compact auto` (claiming all 29 Nano MoE layers use
+      `e3m1`) and describe `e3m1` as mantissa truncation. FlashInfer `1ee25b642` (`48dec6613`,
+      `_mistral5_compact.py:439-493`) also requires `global_max_span <= 7 and global_max_e <= 254`
+      for `e3m1` (placing 16 of 29 Nano MoE layers in 6-bit `e4m1` and 13 in 5-bit `e3m1`), and
+      both formats keep the full 1-bit mantissa while differing in exponent range. Do not patch
+      this upstream-owned file in the fork; remove this entry once upstream updates
+      `docs/models/mistral.md`.
+
+- [ ] Run the checks the move to upstream `20239649f` (`v0.8.1` plus fourteen commits) with
+      recipes `4e75c2446` and FlashInfer `1ee25b642` (2027-01-02, `v0.8.1-r1`) did not run.
+      Remove a line when its check passes on this base.
+      - GPU and tensor-parallel suites (`FLARE_RUN_CUDA_TESTS=1`, `FLARE_RUN_TP_CUDA_TESTS=1`),
+        skipped because the move's gate runs in CPU-only containers.
+      - The `#[ignore]`d Helios tests requiring a CUDA device, exported core, or unmounted
+        checkpoint snapshot (`133` skipped in `helios`), and the `30` failures that reproduced
+        identically on unmodified upstream `20239649f` + `4e75c2446` (`28` `recipes-pytest`,
+        `1` `helios`, `1` `flare-cli`; `0` `--without-template` `NOT RUN` tests).
+      - Any model other than Muse Glimmer 1.5 QAD (`gb202-tp1-202701020856`) and NemoChonk Nano
+        95B (`gb202-tp1-202701021005`) on `v0.8.1-r1` (Elephant-1 needs a new export for
+        `FrontendContract.block_end_marker` field 100; Qwen models and published core
+        `raydollete/Qwen3.8-Flash-Next-HyperFlare-A16-Abliterated-1M` untested on `v0.8.1-r1`).
+      - Multi-GPU (TP > 1) export/serving, context beyond 192K on NemoChonk Nano 95B, long-context
+        retrieval on `gb202-tp1-202701020856`, and formal `cargo kani` / TLA+ lifecycle harnesses.
+      - RTX 5060 Ti serving on `v0.8.1-r1` and threading `patch/03` `--max-context-tokens` into
+        upstream `#1178`'s `LoadOptions`.
+      - GitHub Actions workflow runs for `.github/workflows/container.yml` and
+        `.github/workflows/release.yml` on tag `v0.8.1-r1`.
 
 - [ ] Run the checks the move to upstream `73a95ac8c` (`v0.8.0`) with recipes `2bbdfb347` and
       FlashInfer `43299d52f` (2026-12-28, `v0.8.0-r1`) did not run. Remove a line when its check
